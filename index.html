@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ねむねむピッグ - 睡眠記録＆子豚育成</title>
+  <style>
+    body { margin: 0; }
+    #nemunemu-preview { min-height: 100vh; }
+  </style>
+<!-- Tailwind CSS -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.17"></script>
+  <!-- Google Fonts: Zen Maru Gothic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+  
+  <style type="text/tailwindcss">
+  @custom-variant dark (&:where(#nemunemu-preview.dark, #nemunemu-preview.dark *));
+  @theme {
+    --color-pig-50: #fff5f8;
+    --color-pig-100: #ffe3ec;
+    --color-pig-200: #ffc6d9;
+    --color-pig-300: #ff9ec0;
+    --color-pig-400: #ff70a2;
+    --color-pig-500: #f2528b;
+    --color-night-900: #16192e;
+    --color-night-800: #202442;
+    --color-night-700: #2c3259;
+    --color-night-600: #3d4575;
+  }
+</style>
+
+  <style>
+    /* ちいかわ風 手描きポップ＆やわらかパステルスタイル */
+    #sleep-chart-container {
+      inline-size: 100%;
+      min-inline-size: 0;
+      block-size: 214px;
+      overflow: hidden;
+    }
+    #sleep-chart-container > svg {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      max-inline-size: 100%;
+      overflow: hidden;
+    }
+
+    #nemunemu-preview {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #eef7e8;
+      background-image:
+        radial-gradient(circle at 10% 14%, rgba(255, 255, 255, 0.72) 0%, transparent 28%),
+        radial-gradient(circle at 88% 18%, rgba(255, 246, 198, 0.75) 0%, transparent 32%),
+        radial-gradient(circle at 18% 85%, rgba(255, 224, 236, 0.55) 0%, transparent 30%),
+        radial-gradient(circle at 85% 82%, rgba(214, 240, 255, 0.55) 0%, transparent 30%);
+      transition: background-color 0.4s ease, color 0.4s ease;
+    }
+
+    #nemunemu-preview.dark {
+      background-color: #16192e;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(255, 158, 192, 0.14) 0%, transparent 30%),
+        radial-gradient(circle at 85% 20%, rgba(253, 224, 71, 0.12) 0%, transparent 32%),
+        radial-gradient(circle at 50% 85%, rgba(129, 140, 248, 0.14) 0%, transparent 35%);
+    }
+
+    /* 手描き風の太線＆白フチステッカー感 */
+    .chiikawa-card {
+      border-width: 2.5px;
+      box-shadow: 0 6px 0 rgba(92, 64, 74, 0.12), 0 12px 24px rgba(92, 64, 74, 0.08);
+    }
+
+    #nemunemu-preview.dark .chiikawa-card {
+      box-shadow: 0 6px 0 rgba(8, 10, 22, 0.55), 0 12px 24px rgba(8, 10, 22, 0.35);
+    }
+
+    .chiikawa-sticker-title {
+      color: #ff70a2;
+      -webkit-text-stroke: 5px #ffffff;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 3px 0 rgba(242, 82, 139, 0.25));
+    }
+
+    #nemunemu-preview.dark .chiikawa-sticker-title {
+      -webkit-text-stroke: 4px #202442;
+      filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
+    }
+
+    .chiikawa-btn {
+      border-width: 2.5px;
+      box-shadow: 0 4px 0 rgba(74, 48, 60, 0.18);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+
+    .chiikawa-btn:hover:not(:disabled) {
+      filter: brightness(1.03);
+    }
+
+    .chiikawa-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(74, 48, 60, 0.18);
+    }
+
+    /* 子豚の呼吸・バウンスアニメーション */
+    @keyframes pigIdle {
+      0%, 100% { transform: translateY(0) scale(1, 1); }
+      50% { transform: translateY(-6px) scale(1.03, 0.97); }
+    }
+    @keyframes pigHappy {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      25% { transform: translateY(-16px) rotate(-6deg) scale(1.07, 0.93); }
+      50% { transform: translateY(0) rotate(0deg) scale(0.94, 1.06); }
+      75% { transform: translateY(-12px) rotate(6deg) scale(1.05, 0.95); }
+    }
+    @keyframes pigSleepy {
+      0%, 100% { transform: rotate(-2deg) scale(1, 0.98); }
+      50% { transform: rotate(2deg) scale(1.02, 0.96); }
+    }
+    @keyframes floatZzz {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+      40% { opacity: 1; }
+      100% { opacity: 0; transform: translate(16px, -28px) scale(1.2); }
+    }
+    @keyframes heartPop {
+      0% { opacity: 1; transform: translateY(0) scale(0.6); }
+      100% { opacity: 0; transform: translateY(-45px) scale(1.3); }
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.8); }
+      50% { opacity: 0.95; transform: scale(1.2); }
+    }
+    @keyframes pigSparkle {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.4)); transform: translateY(0) scale(1); }
+      50% { filter: drop-shadow(0 0 22px rgba(250, 204, 21, 0.95)); transform: translateY(-10px) scale(1.06); }
+    }
+
+    .animate-pig-idle {
+      animation: pigIdle 2.6s ease-in-out infinite;
+    }
+    .animate-pig-happy {
+      animation: pigHappy 0.8s ease-in-out 2;
+    }
+    .animate-pig-sparkle {
+      animation: pigSparkle 1.4s ease-in-out 3;
+    }
+    .animate-pig-sleepy {
+      animation: pigSleepy 4s ease-in-out infinite;
+    }
+    .zzz-1 { animation: floatZzz 3s ease-out infinite; }
+    .zzz-2 { animation: floatZzz 3s ease-out 1.5s infinite; }
+    .heart-particle {
+      position: absolute;
+      pointer-events: none;
+      animation: heartPop 1s ease-out forwards;
+    }
+    .star-twinkle {
+      animation: twinkle 3s ease-in-out infinite;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+</head>
+<body>
+<div id="nemunemu-preview" lang="ja" class="dark bg-[#fdf8f5] text-slate-800 dark:bg-night-900 dark:text-slate-100 pb-20 md:pb-10 selection:bg-pig-300 selection:text-white">
+
+  <!-- 通知トーストコンテナ -->
+  <p id="save-status" role="status" class="text-center text-xs font-bold text-[#5c404a] dark:text-slate-200" hidden></p>
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-[#fffdf9]/90 dark:bg-night-900/90 border-b-[3px] border-pink-200 dark:border-night-700 transition-colors">
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-full bg-pink-100 dark:bg-night-800 border-[2.5px] border-[#5c404a] dark:border-pink-300 flex items-center justify-center shadow-[0_3px_0_rgba(92,64,74,0.18)] text-xl shrink-0">
+          🐷
+        </div>
+        <div>
+          <h1 class="chiikawa-sticker-title font-black text-xl sm:text-2xl leading-tight tracking-wide">ねむねむピッグ</h1>
+          <p class="text-[11px] font-bold text-[#6e585f] dark:text-slate-300">コインを集めておしゃれ＆おやつ♪</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 所持コインバッジ -->
+        <div class="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black bg-[#fff7c2] text-[#5c404a] border-[2.5px] border-[#5c404a] shadow-[0_3px_0_rgba(92,64,74,0.15)]">
+          <span>🪙</span>
+          <span id="header-coin-count">100</span>
+        </div>
+
+        <!-- 目標睡眠スケジュールボタン -->
+        <button onclick="openSettingsModal()" class="chiikawa-btn hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-[#ffe6ef] hover:bg-[#ffd4e4] text-[#5c404a] dark:bg-night-800 dark:hover:bg-night-700 dark:text-pink-200 border-[#5c404a] dark:border-pink-300/60 cursor-pointer" title="目標スケジュール・データ管理">
+          <span>⏰ 目標: <span id="header-target-schedule">23:30〜07:00</span> (<span id="header-target-hours">7.5</span>h)</span>
+        </button>
+
+        <!-- ダーク/ライトモード切替 -->
+        <button onclick="toggleTheme()" id="theme-toggle-btn" class="chiikawa-btn p-2 rounded-full bg-white hover:bg-pink-50 dark:bg-night-800 dark:hover:bg-night-700 text-[#5c404a] dark:text-amber-300 border-[#5c404a] dark:border-night-600 cursor-pointer" aria-label="テーマ切替">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-6xl mx-auto px-4 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- 左カラム（デスクトップ5列）：子豚育成ルーム・ショップ・ミッション・計測 -->
+    <div class="lg:col-span-5 flex flex-col gap-6">
+
+      <!-- 子豚育成ルームカード -->
+      <section class="chiikawa-card relative overflow-hidden rounded-[2rem] bg-linear-to-b from-[#e8f6df] via-[#fffdf7] to-[#ffeaf2] dark:from-night-800 dark:via-[#222647] dark:to-night-800 border-[#5c404a] dark:border-night-600 p-5">
+        <!-- 背景の装飾 -->
+        <div class="pointer-events-none select-none">
+          <span class="star-twinkle absolute top-5 left-7 text-amber-400 text-sm">✦</span>
+          <span class="star-twinkle absolute top-14 right-10 text-pink-400 text-base" style="animation-delay: 1s;">✿</span>
+          <span class="star-twinkle absolute top-28 left-12 text-sky-400 dark:text-indigo-300 text-xs" style="animation-delay: 2s;">★</span>
+          <div class="hidden dark:block absolute top-5 right-6 w-8 h-8 rounded-full bg-amber-200/20 blur-sm"></div>
+        </div>
+
+        <!-- ステータスヘッダー -->
+        <div class="relative z-10 flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="pig-stage-badge" class="px-3 py-0.5 rounded-full text-xs font-black bg-[#ff70a2] text-white border-2 border-[#5c404a]">
+                なかよし度 1
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#fff7c2] text-[#5c404a] border-2 border-[#5c404a] flex items-center gap-1">
+                🔥 <span id="streak-count">0</span>日連続
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <h2 id="pig-name-display" class="text-xl font-black text-[#4a323b] dark:text-white">こぶたちゃん</h2>
+              <button onclick="editPigName()" class="text-xs text-[#6e585f] hover:text-pig-500 p-1 rounded-full bg-white/80 dark:bg-night-900/70 border border-[#5c404a]/30 cursor-pointer" title="名前を変更">✏️</button>
+            </div>
+            <p id="pig-title-display" class="text-xs text-[#6e585f] dark:text-slate-300 font-bold">ふわふわ赤ちゃん子豚</p>
+          </div>
+
+          <!-- 所持コイン表示 -->
+          <div class="text-center bg-[#fff9d6] dark:bg-night-900/90 px-3.5 py-2 rounded-2xl border-[2.5px] border-[#5c404a] dark:border-amber-400/60 shadow-[0_3px_0_rgba(92,64,74,0.14)]">
+            <div class="text-[10px] text-[#6e585f] dark:text-slate-400 font-black tracking-wider">COINS</div>
+            <div class="text-xl font-black text-[#d97706] dark:text-amber-300 leading-none mt-0.5 flex items-center justify-center gap-1">
+              <span>🪙</span><span id="pig-coins">100</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子豚の吹き出しメッセージ -->
+        <div class="relative z-10 mt-3 flex justify-center">
+          <div class="relative bg-white dark:bg-night-900/95 text-[#4a323b] dark:text-slate-200 text-xs font-bold px-4 py-2.5 rounded-[1.25rem] border-[2.5px] border-[#5c404a] dark:border-pink-300/60 shadow-[0_3px_0_rgba(92,64,74,0.12)] text-center max-w-[295px]">
+            <span id="pig-speech">「今日もぐっすり眠って、コインでおやつや帽子を買ってね！」</span>
+            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-white dark:bg-night-900 border-r-[2.5px] border-b-[2.5px] border-[#5c404a] dark:border-pink-300/60 rotate-45"></div>
+          </div>
+        </div>
+
+        <!-- 子豚キャラクター描画エリア（ちいかわ風・クリックで撫でられる） -->
+        <div id="pig-stage-area" onclick="petPig(event)" class="relative z-10 my-2 h-52 flex flex-col items-center justify-center cursor-pointer select-none group">
+          <!-- Zzz 浮遊エフェクト -->
+          <div id="pig-zzz-container" class="hidden absolute top-4 right-1/4 pointer-events-none font-black text-sky-500 dark:text-indigo-300">
+            <span class="zzz-1 inline-block text-sm">Z</span>
+            <span class="zzz-2 inline-block text-lg ml-1">z</span>
+          </div>
+
+          <!-- SVG 子豚イラスト（ちいかわ風二頭身＆帽子着せ替え対応） -->
+          <div id="pig-avatar-wrapper" class="w-44 h-44 transition-transform duration-200 group-hover:scale-105 animate-pig-idle flex items-center justify-center">
+            <!-- JSでSVGを描画 -->
+          </div>
+
+          <div id="pig-room-furniture" role="group" aria-label="部屋の家具。ドラッグまたは矢印キーで移動" class="absolute inset-6 z-20 pointer-events-none"></div>
+          <!-- 床の影 -->
+          <div class="w-28 h-3.5 bg-[#5c404a]/15 dark:bg-black/35 rounded-full blur-[2px] -mt-2"></div>
+          <span class="text-[11px] font-bold text-[#6e585f] dark:text-slate-300 bg-white/85 dark:bg-night-900/75 px-3 py-0.5 rounded-full border border-[#5c404a]/25 mt-1.5 opacity-90 group-hover:opacity-100 transition">👆 タップしてなでなで <span id="pet-coin-status" aria-live="polite"></span></span>
+        </div>
+
+        <div class="relative z-10 mb-2 flex flex-wrap justify-center items-center gap-2">
+          <button type="button" id="room-edit-btn" aria-pressed="false" onclick="toggleFurnitureEdit()" class="chiikawa-btn px-3 py-1 rounded-full bg-white dark:bg-night-800 text-[#5c404a] dark:text-slate-200 border-[#5c404a] dark:border-night-600 text-xs font-black cursor-pointer">🪑 模様替え</button>
+          <span id="furniture-move-hint" hidden class="text-xs font-bold text-[#6e585f] dark:text-slate-300"></span>
+        </div>
+
+        <!-- なかよし度（おやつをあげるとアップ） -->
+        <div class="relative z-10 bg-white/90 dark:bg-night-900/80 rounded-2xl p-3.5 border-[2px] border-[#5c404a]/80 dark:border-night-700">
+          <div class="flex justify-between items-center text-xs font-black mb-1.5">
+            <span class="text-[#4a323b] dark:text-slate-200">💗 なかよしゲージ（Lv.<span id="pig-level">1</span>）</span>
+            <span class="text-[#ff5c93] dark:text-pink-400"><span id="pig-affection">0</span> / <span id="pig-next-affection">100</span></span>
+          </div>
+          <div class="w-full h-3 bg-[#eef2eb] dark:bg-night-700 rounded-full overflow-hidden p-0.5 border border-[#5c404a]/30">
+            <div id="pig-affection-bar" class="h-full bg-linear-to-r from-[#ff8fb8] via-[#ff70a2] to-[#ffd447] rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+
+          <!-- コインショップ（おやつ ＆ 着せ替え帽子） -->
+          <div class="mt-3 pt-2.5 border-t-2 border-dashed border-pink-200/90 dark:border-night-700">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-black text-[#4a323b] dark:text-slate-200">🛍️ ぴっぐショップ</span>
+              <div class="flex flex-wrap gap-1 bg-[#f3f6ef] dark:bg-night-800 p-0.5 rounded-full border border-[#5c404a]/30">
+                <button type="button" id="shop-tab-food" onclick="switchShopTab('food')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#ff70a2] text-white cursor-pointer">🍎 おやつ</button>
+                <button type="button" id="shop-tab-hat" onclick="switchShopTab('hat')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">🎩 帽子</button>
+                <button type="button" id="shop-tab-clothes" onclick="switchShopTab('clothes')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">👕 服</button>
+                <button type="button" id="shop-tab-furniture" onclick="switchShopTab('furniture')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">🪑 家具</button>
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <button type="button" id="shop-owned-btn" aria-pressed="false" onclick="toggleOwnedShop()" class="chiikawa-btn rounded-full px-3 py-1 bg-white dark:bg-night-800 border-[#5c404a] dark:border-night-600 text-[#5c404a] dark:text-slate-200 text-xs font-black cursor-pointer">持っているもの</button>
+            </div>
+            <!-- ショップアイテム一覧（JSで描画） -->
+            <div id="shop-items-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ミッションカード（月〜日1週間毎日記録 ＆ 今日は外に出た） -->
+      <section class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+            <span>🎯</span> ごほうびミッション
+          </h3>
+          <span class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#fff7c2] text-[#5c404a] border border-[#5c404a]/40">
+            達成でコインGET！
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <!-- ミッション1：今日は外に出た -->
+          <div class="p-3.5 rounded-2xl bg-[#eef8ff] dark:bg-night-900/80 border-2 border-[#5c404a]/35 dark:border-night-700 flex items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-base">👟</span>
+                <span class="font-black text-xs sm:text-sm text-[#2c4257] dark:text-white">今日は外に出た！</span>
+              </div>
+              <p class="text-[11px] font-bold text-[#5c404a] dark:text-slate-300 mt-0.5">お散歩や外出ができたらタップ（1日1回）</p>
+            </div>
+            <button id="btn-mission-outdoor" onclick="claimOutdoorMission()" class="chiikawa-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-[#ffe28a] hover:bg-[#ffd763] text-[#4a323b] border-[#5c404a] cursor-pointer">
+              +30 🪙 もらう
+            </button>
+          </div>
+
+          <!-- ミッション2：1週間毎日睡眠記録（月〜日） -->
+          <div class="p-3.5 rounded-2xl bg-[#fff4f8] dark:bg-night-900/80 border-2 border-[#5c404a]/35 dark:border-night-700">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-base">📅</span>
+                  <span class="font-black text-xs sm:text-sm text-[#4a323b] dark:text-white">1週間毎日睡眠記録（月〜日）</span>
+                </div>
+                <p id="weekly-mission-range-text" class="text-[11px] font-bold text-[#6e585f] dark:text-slate-300 mt-0.5">今週の月曜〜日曜まで毎日記録すると達成！</p>
+              </div>
+              <button id="btn-mission-weekly" onclick="claimWeeklyMission()" class="chiikawa-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-[#ff70a2] hover:bg-[#ff5c93] text-white border-[#5c404a] cursor-pointer">
+                +150 🪙 受け取る
+              </button>
+            </div>
+
+            <!-- 月〜日の7日間達成ドット -->
+            <div class="mt-2.5 pt-2 border-t border-dashed border-[#5c404a]/20 flex items-center justify-between gap-2">
+              <div id="weekly-mission-dots" class="flex items-center gap-1 sm:gap-1.5"></div>
+              <span id="weekly-mission-progress-text" class="text-[11px] font-black text-[#ff5c93] dark:text-pink-300 shrink-0">0 / 7日</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ワンタップ睡眠計測カード -->
+      <section class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+            <span>⏱️</span> ワンタップ睡眠計測
+          </h3>
+          <span id="sleep-timer-badge" class="text-xs font-black px-3 py-0.5 rounded-full bg-[#f1f5ee] text-[#5c404a] border border-[#5c404a]/40 dark:bg-night-700 dark:text-slate-300">
+            待機中
+          </span>
+        </div>
+
+        <!-- 計測中の表示 -->
+        <div id="active-sleep-panel" class="hidden mb-4 p-4 rounded-2xl bg-[#e6f3ff] dark:bg-night-900/90 border-2 border-[#5c404a]/60 dark:border-indigo-500/30 text-center">
+          <p class="text-xs text-[#3b6998] dark:text-indigo-300 font-black mb-1">おやすみ計測中... 🌙</p>
+          <div id="live-sleep-duration" class="text-3xl font-black text-[#2c4257] dark:text-white tracking-wider my-1">00:00:00</div>
+          <p class="text-[11px] font-bold text-[#5c404a] dark:text-slate-400">就寝開始: <span id="live-bedtime-text">--:--</span></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btn-sleep-start" onclick="startSleepTimer()" class="chiikawa-btn py-3.5 px-4 rounded-[1.35rem] font-black text-sm flex flex-col items-center justify-center gap-1 bg-[#cbe7ff] hover:bg-[#b5ddff] text-[#2c4257] border-[#5c404a] cursor-pointer">
+            <span class="text-xl">🛌</span>
+            <span>おやすみ（就寝）</span>
+          </button>
+
+          <button id="btn-sleep-end" onclick="stopSleepTimer()" disabled class="chiikawa-btn py-3.5 px-4 rounded-[1.35rem] font-black text-sm flex flex-col items-center justify-center gap-1 bg-[#ffe28a] hover:bg-[#ffd763] disabled:opacity-40 disabled:pointer-events-none text-[#4a323b] border-[#5c404a] cursor-pointer">
+            <span class="text-xl">☀️</span>
+            <span>おはよう（起床）</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 実績バッジ一覧 -->
+      <section class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+            <span>🏅</span> 睡眠実績バッジ
+          </h3>
+          <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-pink-100 dark:bg-night-700 text-[#5c404a] dark:text-pink-200"><span id="badge-unlocked-count">0</span> / <span id="badge-total-count">6</span></span>
+        </div>
+        <div id="badges-grid" class="grid grid-cols-3 gap-2.5">
+          <!-- JSで生成 -->
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 右カラム（デスクトップ7列）：睡眠記録フォーム・統計・グラフ・履歴 -->
+    <div class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- 目標スケジュールカード（ワンクリック編集可能） -->
+      <section class="chiikawa-card rounded-[2rem] bg-linear-to-r from-[#fff6cf] via-[#fffdf7] to-[#ffe8f0] dark:from-night-800 dark:via-[#23284d] dark:to-night-800 border-[#5c404a] dark:border-night-600 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white dark:bg-night-900 border-2 border-[#5c404a] dark:border-night-700 flex items-center justify-center text-2xl shrink-0 shadow-[0_3px_0_rgba(92,64,74,0.14)]">
+              ⏰
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-black text-[#ff5c93] dark:text-pink-300">理想の睡眠スケジュール</span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-white dark:bg-night-900 text-[#5c404a] dark:text-slate-300 border border-[#5c404a]/40 dark:border-night-700">
+                  許容誤差 ±<span id="card-tolerance-min">30</span>分
+                </span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span class="text-base sm:text-lg font-black text-[#4a323b] dark:text-white">
+                  🌙 就寝 <span id="card-target-bedtime" class="text-[#3b6998] dark:text-indigo-300">23:30</span>
+                  <span class="mx-1 text-[#8c737b]">〜</span>
+                  ☀️ 起床 <span id="card-target-waketime" class="text-[#d97706] dark:text-amber-300">07:00</span>
+                </span>
+                <span class="text-xs font-black text-[#4a323b] dark:text-pink-200 bg-[#ffd9e7] dark:bg-pig-500/25 px-3 py-0.5 rounded-full border border-[#5c404a]/40">
+                  目標睡眠 <span id="card-target-duration">7時間 30分</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button onclick="openSettingsModal()" class="chiikawa-btn px-3.5 py-2 rounded-full bg-white hover:bg-pink-50 dark:bg-night-900 dark:hover:bg-night-700 text-[#4a323b] dark:text-pink-200 border-[#5c404a] dark:border-night-600 text-xs font-black cursor-pointer">
+            ✏️ 時刻を変更
+          </button>
+        </div>
+      </section>
+
+      <!-- 睡眠統計サマリー（4カード） -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="chiikawa-card rounded-[1.5rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-4">
+          <div class="text-xs font-black text-[#6e585f] dark:text-slate-400">選択期間平均</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-avg-hours" class="text-2xl font-black text-[#4a323b] dark:text-white">--</span>
+            <span class="text-xs font-bold text-[#6e585f]">時間</span>
+          </div>
+          <div id="stat-avg-diff" class="text-[11px] mt-1 font-bold text-[#8c737b]">記録を増やそう</div>
+        </div>
+
+        <div class="chiikawa-card rounded-[1.5rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-4">
+          <div class="text-xs font-black text-[#6e585f] dark:text-slate-400">時間達成率</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-goal-rate" class="text-2xl font-black text-[#ff5c93] dark:text-pink-400">--</span>
+            <span class="text-xs font-bold text-[#6e585f]">%</span>
+          </div>
+          <div class="text-[11px] mt-1 font-bold text-[#8c737b]">目標 <span id="stat-target-label">7.5</span>h 以上</div>
+        </div>
+
+        <div class="chiikawa-card rounded-[1.5rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-4">
+          <div class="text-xs font-black text-[#6e585f] dark:text-slate-400">リズム達成率</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-rhythm-rate" class="text-2xl font-black text-[#e08e00] dark:text-amber-300">--</span>
+            <span class="text-xs font-bold text-[#6e585f]">%</span>
+          </div>
+          <div class="text-[11px] mt-1 font-bold text-[#8c737b]">±<span id="stat-tolerance-label">30</span>分以内</div>
+        </div>
+
+        <div class="chiikawa-card rounded-[1.5rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-4">
+          <div class="text-xs font-black text-[#6e585f] dark:text-slate-400">記録日数</div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="stat-record-count" class="text-2xl font-black text-[#2e9e6b] dark:text-emerald-400">--</span>
+            <span class="text-xs font-bold text-[#6e585f]">日</span>
+          </div>
+          <div class="text-[11px] mt-1 font-bold text-[#8c737b]">選択期間内</div>
+        </div>
+      </section>
+
+      <!-- 睡眠記録 入力・編集フォーム -->
+      <section id="record-form-section" class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="form-title" class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+            <span>📝</span> 睡眠を記録する
+          </h3>
+          <button id="cancel-edit-btn" onclick="resetForm()" class="hidden text-xs font-black text-[#5c404a] hover:bg-pink-100 dark:hover:bg-night-600 px-3 py-1 rounded-full bg-slate-100 border border-[#5c404a]/40 dark:bg-night-700 dark:text-slate-200 cursor-pointer">
+            キャンセル
+          </button>
+        </div>
+
+        <form id="sleep-form" onsubmit="handleSaveSleep(event)" class="space-y-4">
+          <input type="hidden" id="edit-record-id" value="" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <!-- 起床日（日付） -->
+            <div>
+              <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">日付（起床日）</label>
+              <input type="date" id="input-date" required class="w-full px-3.5 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+
+            <!-- 就寝時刻 -->
+            <div>
+              <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">就寝時刻</label>
+              <input type="time" id="input-bedtime" value="23:30" required oninput="updatePreviewDuration()" onchange="updatePreviewDuration()" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+
+            <!-- 起床時刻 -->
+            <div>
+              <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">起床時刻</label>
+              <input type="time" id="input-waketime" value="07:00" required oninput="updatePreviewDuration()" onchange="updatePreviewDuration()" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+          </div>
+
+          <!-- 計算された睡眠時間のリアルタイムプレビュー ＆ 睡眠の質 ＆ 起きた時の体調 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center bg-[#fff2f7] dark:bg-night-900/65 p-3.5 rounded-2xl border-2 border-[#5c404a]/35 dark:border-night-700">
+            <div>
+              <span class="text-xs font-black text-[#6e585f] dark:text-slate-400">計算された睡眠時間 ＆ 獲得コイン</span>
+              <div class="flex flex-wrap items-baseline gap-2 mt-0.5">
+                <span id="preview-duration" class="text-xl font-black text-[#ff5c93] dark:text-pink-400">7時間 30分</span>
+                <span id="preview-coin-gain" class="text-xs font-black text-[#5c404a] dark:text-amber-300 bg-[#fff7c2] dark:bg-amber-900/40 px-2.5 py-0.5 rounded-full border border-[#5c404a]/30">+120 🪙</span>
+              </div>
+              <div id="preview-rhythm-badge" class="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
+                <!-- JSでリズム予測バッジを表示 -->
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-black text-[#6e585f] dark:text-slate-400">睡眠の質・すっきり度</label>
+                <span id="quality-label-text" class="text-[11px] font-black text-[#ff5c93] dark:text-pink-300">ふつう</span>
+              </div>
+              <div class="flex gap-1.5" id="quality-selector">
+                <button type="button" data-q="1" onclick="selectQuality(1)" class="q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="眠い・不調">😫</button>
+                <button type="button" data-q="2" onclick="selectQuality(2)" class="q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="やや眠い">🥱</button>
+                <button type="button" data-q="3" onclick="selectQuality(3)" class="q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer" title="ふつう">🙂</button>
+                <button type="button" data-q="4" onclick="selectQuality(4)" class="q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="よく眠れた">😊</button>
+                <button type="button" data-q="5" onclick="selectQuality(5)" class="q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="最高にぐっすり！">😴✨</button>
+              </div>
+              <input type="hidden" id="input-quality" value="3" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-black text-[#6e585f] dark:text-slate-400">起きた時の体調</label>
+                <span id="condition-label-text" class="text-[11px] font-black text-[#ff5c93] dark:text-pink-300">ふつう</span>
+              </div>
+              <div class="flex gap-1.5" id="condition-selector">
+                <button type="button" data-c="1" onclick="selectCondition(1)" class="c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="不調">🤒</button>
+                <button type="button" data-c="2" onclick="selectCondition(2)" class="c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="だるい・眠い">🥱</button>
+                <button type="button" data-c="3" onclick="selectCondition(3)" class="c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer" title="ふつう">😐</button>
+                <button type="button" data-c="4" onclick="selectCondition(4)" class="c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="まあまあ">🙂</button>
+                <button type="button" data-c="5" onclick="selectCondition(5)" class="c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer" title="絶好調">😄</button>
+              </div>
+              <input type="hidden" id="input-condition" value="3" />
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="input-health-note" class="text-xs font-black text-[#4a323b] dark:text-slate-200">体調メモ（任意）</label>
+            <textarea id="input-health-note" rows="2" placeholder="例：起きたときに少し頭が重かった" class="w-full px-4 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400"></textarea>
+          </div>
+
+          <!-- 昼間の眠気 ＆ お昼に寝ちゃった時間 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#f5f9ff] dark:bg-night-900/65 p-3.5 rounded-2xl border-2 border-[#5c404a]/30 dark:border-night-700">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-black text-[#4a323b] dark:text-slate-200">☀️ 昼間の眠気</label>
+                <span id="drowsiness-label-text" class="text-[11px] font-black text-[#3b6998] dark:text-sky-300">少し眠かった</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1" id="drowsiness-selector">
+                <button type="button" data-d="1" onclick="selectDrowsiness(1)" class="d-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-60 hover:opacity-100 transition cursor-pointer">なし</button>
+                <button type="button" data-d="2" onclick="selectDrowsiness(2)" class="d-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-[#fff7c2] dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer">少し</button>
+                <button type="button" data-d="3" onclick="selectDrowsiness(3)" class="d-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-60 hover:opacity-100 transition cursor-pointer">かなり</button>
+                <button type="button" data-d="4" onclick="selectDrowsiness(4)" class="d-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-60 hover:opacity-100 transition cursor-pointer">強い</button>
+              </div>
+              <input type="hidden" id="input-drowsiness" value="2" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-black text-[#4a323b] dark:text-slate-200 mb-1">💤 お昼に寝ちゃった時間（任意）</label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <input type="number" id="input-nap-hours" aria-label="昼寝の時間" min="0" max="15" step="1" placeholder="0" class="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-pink-400" />
+                <span class="text-xs font-black text-[#4a323b] dark:text-slate-200">時間</span>
+                <input type="number" id="input-nap-minutes" aria-label="昼寝の分" min="0" max="59" step="5" placeholder="30" class="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-pink-400" />
+                <span class="text-xs font-black text-[#4a323b] dark:text-slate-200">分</span>
+              </div>
+              <p class="text-[10px] font-bold text-[#6e585f] dark:text-slate-400 mt-1">※時間だけでも分だけでもOK（空欄や0で寝てない扱い）</p>
+            </div>
+          </div>
+
+          <!-- 気分・ひとことメモ -->
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="input-memo" placeholder="夢の内容や寝起きの気分メモ（任意）" maxlength="60" class="flex-1 px-4 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            <button type="submit" id="submit-sleep-btn" class="chiikawa-btn px-6 py-2.5 rounded-full bg-[#ff70a2] hover:bg-[#ff5c93] text-white font-black text-sm border-[#5c404a] cursor-pointer whitespace-nowrap">
+              記録してコインGET 🪙✨
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 睡眠時間グラフ（SVGチャート） -->
+      <section class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 id="chart-section-title" class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+            <span>📊</span> 直近7日間の睡眠リズム
+          </h3>
+          <div class="flex items-center gap-3 text-[11px] font-black">
+            <span class="flex items-center gap-1 text-[#ff5c93]"><span class="w-3 h-3 rounded-full bg-[#ff70a2] border border-[#5c404a] inline-block"></span>目標達成</span>
+            <span class="flex items-center gap-1 text-[#4b89c4]"><span class="w-3 h-3 rounded-full bg-[#9ad0ff] border border-[#5c404a] inline-block"></span>睡眠時間</span>
+          </div>
+        </div>
+
+        <!-- 表示期間タブ（直近7日 / 1ヶ月 / 1年 / 全期間） -->
+        <div class="grid grid-cols-4 gap-1.5 p-1.5 rounded-full bg-[#edf5e8] dark:bg-night-900/90 border-2 border-[#5c404a]/40 dark:border-night-700 mb-3" id="period-selector">
+          <button type="button" data-period="7d" onclick="selectPeriod('7d')" class="period-btn py-1.5 rounded-full text-xs font-black bg-[#ff70a2] text-white border border-[#5c404a] transition cursor-pointer">直近7日</button>
+          <button type="button" data-period="1m" onclick="selectPeriod('1m')" class="period-btn py-1.5 rounded-full text-xs font-black text-[#5c404a] dark:text-slate-400 hover:text-[#ff5c93] dark:hover:text-white transition cursor-pointer">1ヶ月</button>
+          <button type="button" data-period="1y" onclick="selectPeriod('1y')" class="period-btn py-1.5 rounded-full text-xs font-black text-[#5c404a] dark:text-slate-400 hover:text-[#ff5c93] dark:hover:text-white transition cursor-pointer">1年</button>
+          <button type="button" data-period="all" onclick="selectPeriod('all')" class="period-btn py-1.5 rounded-full text-xs font-black text-[#5c404a] dark:text-slate-400 hover:text-[#ff5c93] dark:hover:text-white transition cursor-pointer">全期間</button>
+        </div>
+
+        <div id="sleep-chart-container">
+          <!-- JSでレスポンシブSVGグラフを描画 -->
+        </div>
+        <div id="chart-record-details" hidden>
+          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-bold text-[#4a323b] dark:text-slate-200">
+            <label class="flex items-center gap-2">
+              記録日
+              <select id="chart-record-select" onchange="renderChartRecordDetails()" class="max-w-full rounded-xl border border-[#5c404a]/40 bg-white px-2 py-1 dark:bg-night-900"></select>
+            </label>
+            <output id="chart-record-times" aria-live="polite"></output>
+          </div>
+        </div>
+      </section>
+
+      <!-- 睡眠記録履歴リスト -->
+      <section class="chiikawa-card rounded-[2rem] bg-[#fffdf9] dark:bg-night-800 border-[#5c404a] dark:border-night-700 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <h3 class="font-black text-base text-[#4a323b] dark:text-white flex items-center gap-2">
+              <span>📖</span> 睡眠ログ履歴
+            </h3>
+            <span id="history-period-label" class="text-[11px] font-black px-3 py-0.5 rounded-full bg-[#ffe6ef] dark:bg-night-700 text-[#ff5c93] dark:text-pink-200 border border-[#5c404a]/30">直近7日</span>
+          </div>
+          <button onclick="loadSampleData()" class="chiikawa-btn text-xs font-black px-3.5 py-1.5 rounded-full bg-[#fff7c2] hover:bg-[#ffef96] text-[#5c404a] dark:bg-night-700 dark:hover:bg-night-600 dark:text-amber-300 border-[#5c404a] dark:border-night-600 cursor-pointer">
+            ✨ サンプルデータを読み込む
+          </button>
+        </div>
+
+        <div id="sleep-history-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+          <!-- JSで履歴アイテムを描画 -->
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- 設定＆データ管理モーダル -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chiikawa-card bg-[#fffdf9] dark:bg-night-800 rounded-[2rem] max-w-md w-full p-6 border-[#5c404a] dark:border-night-600 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-black text-lg text-[#4a323b] dark:text-white">⏰ 目標スケジュール・設定</h3>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-full hover:bg-pink-100 dark:hover:bg-night-700 text-[#5c404a] font-black cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- 目標就寝・起床時刻 -->
+        <div class="p-4 rounded-2xl bg-[#fff8dc] dark:bg-night-900/80 border-2 border-[#5c404a]/40 dark:border-night-700 space-y-3">
+          <div class="text-xs font-black text-[#ff5c93] dark:text-indigo-300">理想の就寝・起床時刻を設定</div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">🌙 目標の就寝時刻</label>
+              <input type="time" id="settings-target-bedtime" value="23:30" onchange="updateSettingsPreview()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">☀️ 目標の起床時刻</label>
+              <input type="time" id="settings-target-waketime" value="07:00" onchange="updateSettingsPreview()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 text-xs font-black">
+            <span class="text-[#6e585f] dark:text-slate-400">自動計算された目標睡眠時間:</span>
+            <span id="settings-calc-duration" class="text-sm font-black text-[#ff5c93] dark:text-pink-400">7時間 30分 (7.5h)</span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1.5">リズム達成の許容誤差</label>
+            <div class="grid grid-cols-3 gap-2" id="tolerance-selector">
+              <button type="button" data-tol="30" onclick="selectTolerance(30)" class="tol-btn py-2 rounded-full text-xs font-black bg-[#ff70a2] text-white border-2 border-[#5c404a] cursor-pointer">±30分</button>
+              <button type="button" data-tol="45" onclick="selectTolerance(45)" class="tol-btn py-2 rounded-full text-xs font-black bg-white dark:bg-night-800 border border-[#5c404a]/40 dark:border-night-600 text-[#5c404a] dark:text-slate-300 cursor-pointer">±45分</button>
+              <button type="button" data-tol="60" onclick="selectTolerance(60)" class="tol-btn py-2 rounded-full text-xs font-black bg-white dark:bg-night-800 border border-[#5c404a]/40 dark:border-night-600 text-[#5c404a] dark:text-slate-300 cursor-pointer">±60分</button>
+            </div>
+            <input type="hidden" id="settings-tolerance-val" value="30" />
+            <p class="text-[11px] font-bold text-[#6e585f] mt-1.5">※目標時刻の前後この範囲内に寝起きするとリズムボーナスで追加コインがもらえます！</p>
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-col gap-2">
+          <button onclick="saveSettings()" class="chiikawa-btn w-full py-2.5 rounded-full bg-[#ff70a2] hover:bg-[#ff5c93] text-white font-black text-sm border-[#5c404a] cursor-pointer">
+            スケジュールを保存する
+          </button>
+          <button onclick="loadSampleData(); closeSettingsModal();" class="chiikawa-btn w-full py-2.5 rounded-full bg-[#fff7c2] hover:bg-[#ffef96] dark:bg-night-700 dark:hover:bg-night-600 text-[#5c404a] dark:text-amber-200 font-black text-sm border-[#5c404a] dark:border-night-600 cursor-pointer">
+            今週（月〜日）のサンプルデータをセット
+          </button>
+          <button onclick="confirmResetData()" id="reset-data-btn" class="w-full py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-bold text-xs transition cursor-pointer mt-2">
+            データを初期化（リセット）する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 名前変更モーダル -->
+  <div id="name-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="chiikawa-card bg-[#fffdf9] dark:bg-night-800 rounded-[2rem] max-w-sm w-full p-6 border-[#5c404a] dark:border-night-600">
+      <h3 class="font-black text-base text-[#4a323b] dark:text-white mb-3">🐷 子豚の名前を変更</h3>
+      <input type="text" id="pig-name-input" maxlength="12" placeholder="新しい名前を入力" class="w-full px-4 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold mb-4 focus:outline-none focus:ring-2 focus:ring-pink-400" />
+      <div class="flex gap-2 justify-end">
+        <button onclick="document.getElementById('name-modal').classList.add('hidden')" class="px-4 py-2 rounded-full text-xs font-black bg-slate-100 dark:bg-night-700 border border-[#5c404a]/30 cursor-pointer">キャンセル</button>
+        <button onclick="savePigName()" class="chiikawa-btn px-4 py-2 rounded-full text-xs font-black bg-[#ff70a2] text-white border-[#5c404a] cursor-pointer">決定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 状態管理＆ショップ・ミッション定義
+    // ==========================================
+    const PERIOD_LABELS = {
+      '7d': '直近7日',
+      '1m': '1ヶ月',
+      '1y': '1年',
+      'all': '全期間'
+    };
+
+    // ショップ定義（長期プレイ向け価格設定）
+    const SHOP_ITEMS = {
+      foods: [
+        { id: 'apple', icon: '🍎', name: 'シャキシャキりんご', price: 150, affection: 20, msg: 'シャクシャク！おいしいぶひ〜♪' },
+        { id: 'acorn', icon: '🌰', name: 'ほくほくどんぐり', price: 250, affection: 35, msg: 'どんぐり大好き！元気いっぱいぶひ！' },
+        { id: 'honey', icon: '🍯', name: 'とろ〜りはちみつ', price: 400, affection: 55, msg: 'あまくてしあわせすぎるぶひ〜♡' },
+        { id: 'pancake', icon: '🥞', name: 'ふわふわパンケーキ', price: 600, affection: 85, msg: 'ほっぺが落ちちゃうぶひ〜〜✨' }
+      ],
+      hats: [
+        { id: 'straw', icon: '👒', name: '麦わら帽子', price: 1200 },
+        { id: 'beret', icon: '🎨', name: '赤いベレー帽', price: 1800 },
+        { id: 'ribbon', icon: '🎀', name: 'ぴんくリボン', price: 1500 },
+        { id: 'nightcap', icon: '💤', name: 'ナイトキャップ', price: 2400 },
+        { id: 'crown', icon: '👑', name: 'おうさまクラウン', price: 5000 },
+        { id: 'cap', icon: '🧢', name: '空色キャップ', price: 700 },
+        { id: 'bucket', icon: '👒', name: 'お花のバケット帽', price: 1000 },
+        { id: 'bunny', icon: '🐰', name: 'うさ耳フード', price: 1600 },
+        { id: 'chef', icon: '👨‍🍳', name: 'コック帽', price: 2000 }
+      ],
+      clothes: [
+        { id: 'mint', icon: '👕', name: 'ミントシャツ', price: 600, color: '#a8e4ca', trim: '#40876f', detail: '♡' },
+        { id: 'berry', icon: '👚', name: 'いちごトレーナー', price: 1100, color: '#ff9ab6', trim: '#a92d58', detail: '♥' },
+        { id: 'stars', icon: '🌟', name: '星のパジャマ', price: 1500, color: '#bcb9fa', trim: '#514b93', detail: '★' },
+        { id: 'rain', icon: '☔', name: 'きいろのレインコート', price: 850, color: '#ffe28c', trim: '#815817', detail: '☂' },
+        { id: 'lavender', icon: '🪻', name: 'ラベンダーニット', price: 1300, color: '#d6b2ef', trim: '#704a85', detail: '✿' },
+        { id: 'sailor', icon: '⚓', name: 'セーラー服', price: 1900, color: '#e3f4ff', trim: '#2f577b', detail: '⚓' },
+        { id: 'cape', icon: '🌙', name: 'お月さまケープ', price: 2500, color: '#8d91d7', trim: '#34336d', detail: '☾' }
+      ],
+      furniture: [
+        { id: 'plant', icon: '🪴', name: '観葉植物', price: 500 },
+        { id: 'sofa', icon: '🛋️', name: 'ソファとランプ', price: 1600 },
+        { id: 'chair', icon: '🪑', name: '木のいす', price: 800 },
+        { id: 'bed', icon: '🛏️', name: 'おやすみベッド', price: 2200 },
+        { id: 'books', icon: '📚', name: '本の山', price: 650 },
+        { id: 'clock', icon: '🕰️', name: '置き時計', price: 900 },
+        { id: 'table', icon: '🪵', name: '丸太のサイドテーブル', price: 1100 },
+        { id: 'teddy', icon: '🧸', name: 'くまのぬいぐるみ', price: 1350 },
+        { id: 'mirror', icon: '🪞', name: '姿見', price: 1800 },
+        { id: 'basket', icon: '🧺', name: 'おもちゃかご', price: 950 }
+      ]
+    };
+
+    for (const items of Object.values(SHOP_ITEMS)) {
+      items.sort((a, b) => a.price - b.price);
+    }
+
+    const BADGE_DEFS = [
+      { id: 'first_sleep', icon: '🌱', name: 'はじめの一歩', desc: '初めて睡眠を記録' },
+      { id: 'streak_3', icon: '🔥', name: '3日連続快眠', desc: '3日連続で記録' },
+      { id: 'goal_7h', icon: '🌰', name: 'ぐっすり達人', desc: '目標睡眠時間を達成' },
+      { id: 'rhythm_master', icon: '🍯', name: 'リズム名人', desc: '就寝・起床リズムを達成' },
+      { id: 'fashionista', icon: '👒', name: 'おしゃれこぶた', desc: '着せ替え帽子を購入' },
+      { id: 'level_5', icon: '👑', name: 'なかよしMAX', desc: 'なかよし度Lv.5に到達' }
+    ];
+
+    const CONDITION_INFO = {
+      1: { icon: '🤒', label: '不調' },
+      2: { icon: '🥱', label: 'だるい・眠い' },
+      3: { icon: '😐', label: 'ふつう' },
+      4: { icon: '🙂', label: 'まあまあ' },
+      5: { icon: '😄', label: '絶好調' }
+    };
+
+    const DROWSINESS_INFO = {
+      1: '眠気なし',
+      2: '少し眠かった',
+      3: 'かなり眠かった',
+      4: '眠気が強かった'
+    };
+
+    function getNapTotalMinutesFromInputs() {
+      const h = Math.max(0, Math.floor(Number(document.getElementById('input-nap-hours').value) || 0));
+      const m = Math.max(0, Math.floor(Number(document.getElementById('input-nap-minutes').value) || 0));
+      return h * 60 + m;
+    }
+
+    function setNapInputsFromTotalMinutes(totalMins) {
+      const safe = Math.max(0, Math.round(Number(totalMins) || 0));
+      if (safe === 0) {
+        document.getElementById('input-nap-hours').value = '';
+        setNapInputsFromTotalMinutes(0);
+        return;
+      }
+      const h = Math.floor(safe / 60);
+      const m = safe % 60;
+      document.getElementById('input-nap-hours').value = h > 0 ? String(h) : '';
+      document.getElementById('input-nap-minutes').value = m > 0 ? String(m) : '';
+    }
+
+    function selectDrowsiness(d) {
+      const val = Number(d) || 2;
+      document.getElementById('input-drowsiness').value = val;
+      const labelEl = document.getElementById('drowsiness-label-text');
+      if (labelEl) {
+        labelEl.textContent = DROWSINESS_INFO[val] || DROWSINESS_INFO[2];
+      }
+      document.querySelectorAll('.d-btn').forEach(btn => {
+        const isSelected = Number(btn.dataset.d) === val;
+        btn.className = isSelected
+          ? 'd-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-[#fff7c2] dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer'
+          : 'd-btn py-1.5 px-1 rounded-xl text-[11px] font-black bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-60 hover:opacity-100 transition cursor-pointer';
+      });
+    }
+
+    function getDefaultState() {
+      return {
+        theme: 'light',
+        targetBedtime: '23:30',
+        targetWaketime: '07:00',
+        targetHours: 7.5,
+        toleranceMinutes: 30,
+        activeSleepStart: null,
+        viewPeriod: '7d',
+        shopTab: 'food',
+        pig: {
+          name: 'こぶたちゃん',
+          coins: 100,
+          level: 1,
+          affection: 0,
+          ownedHats: [],
+          equippedHat: null,
+          ownedClothes: [],
+          equippedClothes: null,
+          ownedFurniture: [],
+          placedFurniture: {},
+          badges: []
+        },
+        missions: {
+          outdoorClaimedDates: [],
+          weeklyClaimedKeys: []
+        },
+        records: []
+      };
+    }
+
+    let appState = getDefaultState();
+    let timerInterval = null;
+    let reminderWatcherInterval = null;
+    let resetConfirmStep = false;
+    let furnitureEditMode = false;
+    let ownedShopOnly = false;
+    let hasLocalChanges = false;
+    let saveTimer;
+    let savePending = false;
+    let restoreVersion = 0;
+    const LOCAL_SAVE_KEY = 'nemunemu_pig_download_v1';
+    let restoreBlocked = false;
+
+    function reportSaveProblem(message) {
+      const status = document.getElementById('save-status');
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function scheduleSave() {
+      hasLocalChanges = true;
+      savePending = true;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveProgress, 150);
+    }
+
+    function readLocalProgress() {
+      try {
+        const current = localStorage.getItem(LOCAL_SAVE_KEY);
+        if (current) return JSON.parse(current);
+        const earlier = localStorage.getItem('nemunemu_pig_data_v3');
+        if (earlier) return { privateContent: { version: 1, progress: JSON.parse(earlier) } };
+      } catch (error) {
+        reportSaveProblem('このブラウザで保存データを読み込めませんでした。');
+      }
+      return null;
+    }
+
+    function saveProgress() {
+      if (restoreBlocked || !savePending) return;
+      savePending = false;
+      try {
+        localStorage.setItem(LOCAL_SAVE_KEY, JSON.stringify({
+          privateContent: {
+            version: 1,
+            progress: appState,
+            petCoinReward: { day: petCoinDay, count: petCoinCount }
+          }
+        }));
+        reportSaveProblem('');
+      } catch (error) {
+        reportSaveProblem('このブラウザで保存できませんでした。前回の保存データは保持されています。');
+      }
+    }
+    async function restoreProgress(state) {
+      restorePetCoinCount(state);
+      const saved = state?.privateContent;
+      if (hasLocalChanges || ![1, 2].includes(saved?.version)) return;
+      const currentRestore = ++restoreVersion;
+      const root = document.getElementById('nemunemu-preview');
+      root.inert = true;
+      try {
+        let progress = saved.progress;
+        if (saved.version === 2) {
+          const bytes = Uint8Array.from(atob(saved.gzipProgress), char => char.charCodeAt(0));
+          const decoded = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          progress = await new Response(decoded).json();
+        }
+        if (hasLocalChanges || currentRestore !== restoreVersion) return;
+        if (!Array.isArray(progress?.records)) throw new Error('Invalid sleep records');
+        const defaults = getDefaultState();
+        appState = {
+          ...defaults,
+          ...progress,
+          pig: { ...defaults.pig, ...progress.pig },
+          missions: { ...defaults.missions, ...progress.missions }
+        };
+        restoreBlocked = false;
+        reportSaveProblem('');
+        renderRestoredProgress();
+      } catch (error) {
+        if (currentRestore !== restoreVersion) return;
+        reportSaveProblem('保存済みの記録を読み込めませんでした。この画面では上書きしません。');
+        restoreBlocked = true;
+      } finally {
+        if (currentRestore === restoreVersion) root.inert = false;
+      }
+    }
+    function formatDateToYYYYMMDD(dateObj) {
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    }
+
+    function getTodayDateStr() {
+      return formatDateToYYYYMMDD(new Date());
+    }
+
+    function applyTheme() {
+      const root = document.getElementById('nemunemu-preview');
+      const icon = document.getElementById('theme-icon');
+      if (appState.theme === 'dark') {
+        root.classList.add('dark');
+        if (icon) icon.textContent = '☀️';
+      } else {
+        root.classList.remove('dark');
+        if (icon) icon.textContent = '🌙';
+      }
+    }
+
+    function toggleTheme() {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      renderSleepChart();
+      scheduleSave();
+    }
+
+    // ==========================================
+    // トースト通知・コイン・なかよし度・ショップ
+    // ==========================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const bgClass =
+        type === 'success'
+          ? 'bg-[#e8faef] text-[#234e37] border-[#2e9e6b]'
+          : type === 'warn'
+          ? 'bg-[#fff7c2] text-[#5c404a] border-[#d97706]'
+          : 'bg-[#fffdf9] text-[#4a323b] border-[#5c404a]';
+
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border-[2.5px] text-xs font-black shadow-[0_4px_0_rgba(92,64,74,0.18)] transition-all duration-300 ${bgClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function getRequiredAffectionForLevel(level) {
+      return 100 + (level - 1) * 30;
+    }
+
+    function getStageInfo(level) {
+      if (level >= 8) return { stage: 4, badge: `なかよし度 ${level}`, title: 'ずっと一緒の親友こぶた' };
+      if (level >= 5) return { stage: 3, badge: `なかよし度 ${level}`, title: 'もふもふ甘えん坊こぶた' };
+      if (level >= 3) return { stage: 2, badge: `なかよし度 ${level}`, title: 'るんるんごきげんこぶた' };
+      return { stage: 1, badge: `なかよし度 ${level}`, title: 'ふわふわ赤ちゃん子豚' };
+    }
+
+    function awardCoins(amount, reasonText = '') {
+      appState.pig.coins = (appState.pig.coins || 0) + amount;
+      checkBadges();
+      updateUI();
+      if (reasonText) {
+        showToast(`${reasonText} (+${amount} 🪙)`, 'success');
+      }
+    }
+
+    function addAffection(amount, customSpeech = '') {
+      appState.pig.affection = (appState.pig.affection || 0) + amount;
+      let leveledUp = false;
+      while (appState.pig.affection >= getRequiredAffectionForLevel(appState.pig.level)) {
+        appState.pig.affection -= getRequiredAffectionForLevel(appState.pig.level);
+        appState.pig.level += 1;
+        leveledUp = true;
+      }
+      checkBadges();
+      updateUI();
+
+      if (customSpeech) {
+        const speechEl = document.getElementById('pig-speech');
+        if (speechEl) speechEl.textContent = `「${customSpeech}」`;
+      }
+
+      if (leveledUp) {
+        triggerPigAnimation('sparkle');
+        showToast(`🎉 なかよし度アップ！Lv.${appState.pig.level} になりました！`, 'success');
+      } else {
+        triggerPigAnimation('happy');
+      }
+    }
+
+    function triggerPigAnimation(kind = 'happy') {
+      const wrapper = document.getElementById('pig-avatar-wrapper');
+      if (!wrapper) return;
+      wrapper.classList.remove('animate-pig-happy', 'animate-pig-sparkle');
+      void wrapper.offsetWidth;
+      wrapper.classList.add(kind === 'sparkle' ? 'animate-pig-sparkle' : 'animate-pig-happy');
+      setTimeout(() => {
+        wrapper.classList.remove('animate-pig-happy', 'animate-pig-sparkle');
+      }, 2200);
+    }
+
+    const DAILY_PET_COIN_LIMIT = 10;
+    let petCoinDay = '';
+    let petCoinCount = 0;
+
+    function syncPetCoinDay() {
+      const today = getTodayDateStr();
+      if (petCoinDay === today) return;
+      petCoinDay = today;
+      petCoinCount = 0;
+    }
+
+    function restorePetCoinCount(state) {
+      syncPetCoinDay();
+      const saved = state?.privateContent?.petCoinReward;
+      if (saved?.day === petCoinDay && Number.isInteger(saved.count)) {
+        petCoinCount = Math.min(DAILY_PET_COIN_LIMIT, Math.max(petCoinCount, saved.count));
+      }
+      renderPetCoinStatus();
+    }
+
+    function renderPetCoinStatus() {
+      syncPetCoinDay();
+      const remaining = DAILY_PET_COIN_LIMIT - petCoinCount;
+      document.getElementById('pet-coin-status').textContent = remaining
+        ? `（今日あと${remaining}回 🪙）`
+        : '（今日のコインは獲得済み）';
+    }
+
+    function petPig(event) {
+      if (furnitureEditMode) return;
+      const area = document.getElementById('pig-stage-area');
+      triggerPigAnimation('happy');
+      syncPetCoinDay();
+      if (petCoinCount < DAILY_PET_COIN_LIMIT) {
+        petCoinCount += 1;
+        awardCoins(2, 'なでなでして喜んだぶひ！');
+      }
+      renderPetCoinStatus();
+
+      if (area) {
+        const rect = area.getBoundingClientRect();
+        const x = event && event.clientX ? event.clientX - rect.left : rect.width / 2;
+        const y = event && event.clientY ? event.clientY - rect.top : rect.height / 2;
+        const heart = document.createElement('span');
+        heart.className = 'heart-particle text-lg';
+        heart.textContent = ['💖', '✨', '🌸'][Math.floor(Math.random() * 3)];
+        heart.style.left = `${x - 10}px`;
+        heart.style.top = `${y - 10}px`;
+        area.appendChild(heart);
+        setTimeout(() => heart.remove(), 1000);
+      }
+    }
+
+    function switchShopTab(tab) {
+      if (tab === 'food') ownedShopOnly = false;
+      appState.shopTab = tab;
+      renderShop();
+      scheduleSave();
+    }
+
+    function toggleOwnedShop() {
+      ownedShopOnly = !ownedShopOnly;
+      if (ownedShopOnly && appState.shopTab === 'food') {
+        switchShopTab('hat');
+      } else {
+        renderShop();
+      }
+    }
+
+    function buyFood(foodId) {
+      const food = SHOP_ITEMS.foods.find(f => f.id === foodId);
+      if (!food) return;
+      if ((appState.pig.coins || 0) < food.price) {
+        showToast(`コインが足りないぶひ…（必要: ${food.price} 🪙）`, 'warn');
+        return;
+      }
+      appState.pig.coins -= food.price;
+      addAffection(food.affection, food.msg);
+      showToast(`${food.icon} ${food.name}をあげたよ！（なかよし+${food.affection}）`, 'success');
+    }
+
+    function buyOrEquipHat(hatId) {
+      const hat = SHOP_ITEMS.hats.find(h => h.id === hatId);
+      if (!hat) return;
+      const owned = new Set(appState.pig.ownedHats || []);
+
+      if (!owned.has(hatId)) {
+        if ((appState.pig.coins || 0) < hat.price) {
+          showToast(`コインが足りないぶひ…（必要: ${hat.price} 🪙）`, 'warn');
+          return;
+        }
+        appState.pig.coins -= hat.price;
+        owned.add(hatId);
+        appState.pig.ownedHats = Array.from(owned);
+        appState.pig.equippedHat = hatId;
+        checkBadges();
+        updateUI();
+        triggerPigAnimation('sparkle');
+        showToast(`${hat.icon} ${hat.name}を買ってかぶったぶひ〜！`, 'success');
+        return;
+      }
+
+      if (appState.pig.equippedHat === hatId) {
+        appState.pig.equippedHat = null;
+        showToast(`${hat.name}をはずしたよ`, 'info');
+      } else {
+        appState.pig.equippedHat = hatId;
+        triggerPigAnimation('happy');
+        showToast(`${hat.icon} ${hat.name}にお着替えしたぶひ！`, 'success');
+      }
+      updateUI();
+    }
+
+    const ROOM_SHOP = {
+      clothes: { owned: 'ownedClothes', use: '着る', remove: '脱ぐ', active: '着用中' },
+      furniture: { owned: 'ownedFurniture', use: '飾る', remove: '片づける', active: '設置中' }
+    };
+
+    function isRoomItemActive(tab, item) {
+      return tab === 'clothes'
+        ? appState.pig.equippedClothes === item.id
+        : Boolean(appState.pig.placedFurniture[item.id]);
+    }
+
+    function chooseRoomItem(tab, id) {
+      const item = SHOP_ITEMS[tab].find(entry => entry.id === id);
+      if (!item) return;
+      const pig = appState.pig;
+      const owned = pig[ROOM_SHOP[tab].owned];
+      const active = isRoomItemActive(tab, item);
+      if (!owned.includes(id)) {
+        if (pig.coins < item.price) {
+          showToast('コインが足りないぶひ…', 'info');
+          return;
+        }
+        pig.coins -= item.price;
+        owned.push(id);
+      }
+      const selected = active ? null : id;
+      if (tab === 'clothes') {
+        pig.equippedClothes = selected;
+      } else {
+        if (selected) {
+          const spots = [
+            [8, 82], [92, 82], [8, 40], [92, 40], [25, 12],
+            [75, 12], [23, 95], [77, 95], [36, 94], [64, 94]
+          ];
+          const positions = Object.values(pig.placedFurniture);
+          const [x, y] = spots.find(([x, y]) =>
+            positions.every(pos => Math.abs(pos.x - x) > 9 || Math.abs(pos.y - y) > 15)
+          ) || spots[positions.length % spots.length];
+          pig.placedFurniture[id] = { x, y };
+        } else {
+          delete pig.placedFurniture[id];
+        }
+        renderFurniture();
+      }
+      updateUI();
+      if (selected) triggerPigAnimation('sparkle');
+    }
+
+    function renderRoomShop(tab) {
+      const category = ROOM_SHOP[tab];
+      return SHOP_ITEMS[tab]
+        .filter(item => !ownedShopOnly || appState.pig[category.owned].includes(item.id))
+        .map(item => {
+        const active = isRoomItemActive(tab, item);
+        const owned = appState.pig[category.owned].includes(item.id);
+        const action = active ? category.remove : owned ? category.use : item.price + '🪙';
+        return `
+          <button type="button" onclick="chooseRoomItem('${tab}', '${item.id}')" class="chiikawa-btn p-2.5 rounded-2xl bg-[#fff8fb] hover:bg-[#ffedf4] dark:bg-night-800 dark:hover:bg-night-700 border-[#5c404a] dark:border-night-600 text-left cursor-pointer">
+            <span class="block text-xs font-black text-[#4a323b] dark:text-white">${item.icon} ${item.name}</span>
+            <span class="mt-1 flex flex-wrap items-center gap-1 text-[11px] font-bold text-[#5c404a] dark:text-slate-200">
+              <span class="rounded-full bg-[#fff7c2] px-2 text-[#5c404a]">${action}</span>
+              ${active ? category.active : ''}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderShop() {
+      const tab = appState.shopTab || 'food';
+      document.getElementById('shop-owned-btn').setAttribute('aria-pressed', String(ownedShopOnly));
+      for (const category of ['food', 'hat', 'clothes', 'furniture']) {
+        const button = document.getElementById('shop-tab-' + category);
+        const active = tab === category;
+        button.setAttribute('aria-pressed', String(active));
+        button.className = 'px-2.5 py-1 rounded-full text-[11px] font-black cursor-pointer ' +
+          (active ? 'bg-[#ff70a2] text-white' : 'text-[#5c404a] dark:text-slate-300');
+      }
+      const grid = document.getElementById('shop-items-grid');
+      if (!grid) return;
+
+      if (ROOM_SHOP[tab]) {
+        grid.innerHTML = renderRoomShop(tab);
+      } else if (tab === 'food') {
+
+        grid.innerHTML = SHOP_ITEMS.foods.map(f => `
+          <button type="button" onclick="buyFood('${f.id}')" class="chiikawa-btn p-2.5 rounded-2xl bg-[#fff8fb] hover:bg-[#ffedf4] dark:bg-night-800 dark:hover:bg-night-700 border-[#5c404a] dark:border-night-600 text-left flex items-center justify-between gap-1.5 cursor-pointer">
+            <div class="min-w-0">
+              <div class="text-xs font-black text-[#4a323b] dark:text-white truncate">${f.icon} ${f.name}</div>
+              <div class="text-[10px] font-bold text-[#ff5c93]">なかよし +${f.affection}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#fff7c2] text-[#5c404a] border border-[#5c404a]/40 text-[11px] font-black">
+              ${f.price}🪙
+            </span>
+          </button>
+        `).join('');
+      } else {
+
+        const owned = new Set(appState.pig.ownedHats || []);
+        grid.innerHTML = SHOP_ITEMS.hats.filter(hat => !ownedShopOnly || owned.has(hat.id)).map(h => {
+          const isOwned = owned.has(h.id);
+          const isEquipped = appState.pig.equippedHat === h.id;
+          let badgeHtml = `<span class="shrink-0 px-2 py-0.5 rounded-full bg-[#fff7c2] text-[#5c404a] border border-[#5c404a]/40 text-[11px] font-black">${h.price}🪙</span>`;
+          if (isEquipped) {
+            badgeHtml = `<span class="shrink-0 px-2 py-0.5 rounded-full bg-[#ff70a2] text-white text-[10px] font-black">装備中</span>`;
+          } else if (isOwned) {
+            badgeHtml = `<span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">かぶる</span>`;
+          }
+
+          return `
+            <button type="button" onclick="buyOrEquipHat('${h.id}')" class="chiikawa-btn p-2.5 rounded-2xl ${isEquipped ? 'bg-[#ffe6f0] dark:bg-night-700' : 'bg-[#f8fbff] dark:bg-night-800'} hover:brightness-105 border-[#5c404a] dark:border-night-600 text-left flex items-center justify-between gap-1.5 cursor-pointer">
+              <div class="text-xs font-black text-[#4a323b] dark:text-white truncate">${h.icon} ${h.name}</div>
+              ${badgeHtml}
+            </button>
+          `;
+        }).join('');
+      }
+      if (ownedShopOnly && !grid.innerHTML.trim()) {
+        grid.innerHTML = '<p class="col-span-2 text-xs font-bold text-[#6e585f] dark:text-slate-300">この種類のアイテムはまだ持っていません。</p>';
+      }
+    }
+
+    // ==========================================
+    // ミッション（月〜日の1週間毎日記録 ＆ 今日は外に出た）
+    // ==========================================
+    function getCurrentWeekMonToSunStatus() {
+      const WEEKDAY_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
+      const recordDates = new Set(appState.records.map(r => r.date));
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // 日曜(0)の場合は6日前、月曜(1)の場合は0日前、火曜(2)は1日前...を今週の月曜とする
+      const dayOfWeek = today.getDay();
+      const diffFromMonday = (dayOfWeek + 6) % 7;
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - diffFromMonday);
+
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        const ds = formatDateToYYYYMMDD(d);
+        days.push({
+          date: ds,
+          weekday: WEEKDAY_LABELS[i],
+          shortDate: `${d.getMonth() + 1}/${d.getDate()}`,
+          done: recordDates.has(ds),
+          isToday: ds === formatDateToYYYYMMDD(today)
+        });
+      }
+
+      return {
+        weekKey: days[0].date, // その週の月曜日の日付を週IDとして管理
+        rangeLabel: `${days[0].shortDate}(月)〜${days[6].shortDate}(日)`,
+        days
+      };
+    }
+
+    function claimOutdoorMission() {
+      const todayStr = getTodayDateStr();
+      const claimed = new Set(appState.missions.outdoorClaimedDates || []);
+      if (claimed.has(todayStr)) {
+        showToast('今日の外出ミッションは達成済みだぶひ！', 'info');
+        return;
+      }
+      claimed.add(todayStr);
+      appState.missions.outdoorClaimedDates = Array.from(claimed);
+      triggerPigAnimation('happy');
+      awardCoins(30, 'お外に出てえらいぶひ〜！');
+    }
+
+    function claimWeeklyMission() {
+      const weekInfo = getCurrentWeekMonToSunStatus();
+      const allDone = weekInfo.days.every(d => d.done);
+      const claimed = new Set(appState.missions.weeklyClaimedKeys || []);
+
+      if (!allDone) {
+        showToast(`今週の月〜日（${weekInfo.rangeLabel}）すべて記録すると受け取れるぶひ！`, 'warn');
+        return;
+      }
+      if (claimed.has(weekInfo.weekKey)) {
+        showToast('今週分（月〜日）のボーナスは受け取り済みだよ！', 'info');
+        return;
+      }
+      claimed.add(weekInfo.weekKey);
+      appState.missions.weeklyClaimedKeys = Array.from(claimed);
+      triggerPigAnimation('sparkle');
+      awardCoins(150, '今週（月〜日）毎日記録達成おめでとうぶひ！！');
+    }
+
+    function renderMissions() {
+      const todayStr = getTodayDateStr();
+      const outdoorDone = (appState.missions.outdoorClaimedDates || []).includes(todayStr);
+      const outdoorBtn = document.getElementById('btn-mission-outdoor');
+      if (outdoorBtn) {
+        if (outdoorDone) {
+          outdoorBtn.textContent = '達成済み ✓';
+          outdoorBtn.disabled = true;
+          outdoorBtn.className = 'shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-emerald-100 text-emerald-700 border-2 border-emerald-400 opacity-80';
+        } else {
+          outdoorBtn.textContent = '+30 🪙 もらう';
+          outdoorBtn.disabled = false;
+          outdoorBtn.className = 'chiikawa-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-[#ffe28a] hover:bg-[#ffd763] text-[#4a323b] border-[#5c404a] cursor-pointer';
+        }
+      }
+
+      const weekInfo = getCurrentWeekMonToSunStatus();
+      const doneCount = weekInfo.days.filter(d => d.done).length;
+      const weeklyClaimed = (appState.missions.weeklyClaimedKeys || []).includes(weekInfo.weekKey);
+
+      const rangeEl = document.getElementById('weekly-mission-range-text');
+      const dotsEl = document.getElementById('weekly-mission-dots');
+      const progText = document.getElementById('weekly-mission-progress-text');
+      const weeklyBtn = document.getElementById('btn-mission-weekly');
+
+      if (rangeEl) {
+        rangeEl.textContent = `対象期間: ${weekInfo.rangeLabel}（毎日記録で達成！）`;
+      }
+
+      if (dotsEl) {
+        dotsEl.innerHTML = weekInfo.days.map(d => `
+          <div class="flex flex-col items-center gap-0.5" title="${d.shortDate}(${d.weekday})">
+            <span class="text-[10px] font-black ${d.isToday ? 'text-[#ff5c93] dark:text-pink-300' : 'text-[#6e585f] dark:text-slate-400'}">${d.weekday}</span>
+            <div class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black border ${
+              d.done
+                ? 'bg-[#ff70a2] text-white border-[#5c404a]'
+                : d.isToday
+                ? 'bg-[#fff7c2] dark:bg-night-800 text-[#5c404a] dark:text-amber-200 border-[#ff70a2] border-dashed'
+                : 'bg-white dark:bg-night-800 text-[#8c737b] border-[#5c404a]/30'
+            }">
+              ${d.done ? '🐷' : '・'}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (progText) {
+        progText.textContent = `${doneCount} / 7日`;
+      }
+
+      if (weeklyBtn) {
+        if (weeklyClaimed) {
+          weeklyBtn.textContent = '受取済み ✓';
+          weeklyBtn.disabled = true;
+          weeklyBtn.className = 'shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-emerald-100 text-emerald-700 border-2 border-emerald-400 opacity-80';
+        } else if (doneCount === 7) {
+          weeklyBtn.textContent = '+150 🪙 受け取る';
+          weeklyBtn.disabled = false;
+          weeklyBtn.className = 'chiikawa-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-[#ff70a2] hover:bg-[#ff5c93] text-white border-[#5c404a] cursor-pointer animate-bounce';
+        } else {
+          weeklyBtn.textContent = '+150 🪙';
+          weeklyBtn.disabled = false;
+          weeklyBtn.className = 'chiikawa-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-black bg-slate-200 dark:bg-night-700 text-[#5c404a] dark:text-slate-300 border-[#5c404a]/50 cursor-pointer';
+        }
+      }
+    }
+
+    function checkBadges() {
+      const unlocked = new Set(appState.pig.badges || []);
+      if (appState.records.length >= 1) unlocked.add('first_sleep');
+      if (calculateStreak(appState.records) >= 3) unlocked.add('streak_3');
+      if (appState.records.some(r => r.durationMinutes >= appState.targetHours * 60)) unlocked.add('goal_7h');
+      if (appState.records.some(r => evaluateRhythm(r.bedtime, r.waketime).bothOk)) unlocked.add('rhythm_master');
+      if ((appState.pig.ownedHats || []).length >= 1) unlocked.add('fashionista');
+      if (appState.pig.level >= 5) unlocked.add('level_5');
+      appState.pig.badges = Array.from(unlocked);
+    }
+
+    function calculateStreak(records) {
+      if (!records.length) return 0;
+      const uniqueDates = Array.from(new Set(records.map(r => r.date))).sort((a, b) => b.localeCompare(a));
+      let streak = 1;
+      for (let i = 1; i < uniqueDates.length; i++) {
+        const prev = new Date(uniqueDates[i - 1] + 'T00:00:00');
+        const curr = new Date(uniqueDates[i] + 'T00:00:00');
+        const diffDays = Math.round((prev - curr) / (1000 * 60 * 60 * 24));
+        if (diffDays === 1) streak += 1;
+        else break;
+      }
+      return streak;
+    }
+
+    // ==========================================
+    // ワンタップ睡眠タイマー
+    // ==========================================
+    function updateTimerUI() {
+      const isSleeping = Boolean(appState.activeSleepStart);
+      const badge = document.getElementById('sleep-timer-badge');
+      const panel = document.getElementById('active-sleep-panel');
+      const startBtn = document.getElementById('btn-sleep-start');
+      const endBtn = document.getElementById('btn-sleep-end');
+
+      if (isSleeping) {
+        if (badge) {
+          badge.textContent = 'すやすや計測中';
+          badge.className = 'text-xs font-black px-3 py-0.5 rounded-full bg-[#cbe7ff] text-[#2c4257] border border-[#5c404a]/50';
+        }
+        if (panel) panel.classList.remove('hidden');
+        if (startBtn) startBtn.disabled = true;
+        if (endBtn) endBtn.disabled = false;
+
+        const startDate = new Date(appState.activeSleepStart);
+        const liveBed = document.getElementById('live-bedtime-text');
+        if (liveBed) {
+          liveBed.textContent = `${String(startDate.getHours()).padStart(2, '0')}:${String(startDate.getMinutes()).padStart(2, '0')}`;
+        }
+        updateLiveElapsed();
+      } else {
+        if (badge) {
+          badge.textContent = '待機中';
+          badge.className = 'text-xs font-black px-3 py-0.5 rounded-full bg-[#f1f5ee] text-[#5c404a] border border-[#5c404a]/40 dark:bg-night-700 dark:text-slate-300';
+        }
+        if (panel) panel.classList.add('hidden');
+        if (startBtn) startBtn.disabled = false;
+        if (endBtn) endBtn.disabled = true;
+      }
+    }
+
+    function updateLiveElapsed() {
+      const el = document.getElementById('live-sleep-duration');
+      if (!el || !appState.activeSleepStart) return;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - appState.activeSleepStart) / 1000));
+      const h = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const s = String(elapsedSec % 60).padStart(2, '0');
+      el.textContent = `${h}:${m}:${s}`;
+    }
+
+    function startSleepTimer() {
+      if (appState.activeSleepStart) return;
+      const now = new Date();
+      appState.activeSleepStart = now.getTime();
+
+      // 「おやすみ」を押した瞬間にフォームの就寝時刻（と日付）へ即時入力
+      const bedHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const dateStr = formatDateToYYYYMMDD(now);
+      const bedInput = document.getElementById('input-bedtime');
+      const dateInput = document.getElementById('input-date');
+      if (bedInput) bedInput.value = bedHHMM;
+      if (dateInput && !document.getElementById('edit-record-id').value) dateInput.value = dateStr;
+      updatePreviewDuration();
+
+      updateTimerUI();
+      updateUI();
+      showToast(`おやすみなさいぶひ！就寝時刻 ${bedHHMM} をフォームに入力したよ🌙`, 'info');
+    }
+
+    function stopSleepTimer() {
+      if (!appState.activeSleepStart) return;
+      const start = new Date(appState.activeSleepStart);
+      const end = new Date();
+      const bedHHMM = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
+      const wakeHHMM = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
+      const dateStr = formatDateToYYYYMMDD(end);
+
+      appState.activeSleepStart = null;
+      updateTimerUI();
+
+      // フォームにも計測した日付・時刻を自動入力（そのまま編集したい場合にも便利）
+      document.getElementById('edit-record-id').value = '';
+      document.getElementById('form-title').innerHTML = '<span>📝</span> 睡眠を記録する';
+      document.getElementById('submit-sleep-btn').textContent = '記録してコインGET 🪙✨';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      document.getElementById('input-date').value = dateStr;
+      document.getElementById('input-bedtime').value = bedHHMM;
+      document.getElementById('input-waketime').value = wakeHHMM;
+      document.getElementById('input-memo').value = '';
+      document.getElementById('input-health-note').value = '';
+      selectQuality(3);
+      updatePreviewDuration();
+
+      // 睡眠履歴へ自動で記録・コイン獲得まで実行
+      const durationMinutes = calculateDurationMinutes(bedHHMM, wakeHHMM);
+      const newRecord = {
+        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: dateStr,
+        bedtime: bedHHMM,
+        waketime: wakeHHMM,
+        durationMinutes,
+        quality: 3,
+        condition: Number(document.getElementById('input-condition').value) || 3,
+        drowsiness: Number(document.getElementById('input-drowsiness').value) || 2,
+        napMinutes: getNapTotalMinutesFromInputs(),
+        memo: 'ワンタップ計測で記録'
+      };
+
+      appState.records.push(newRecord);
+      const earnedCoins = calcEarnedCoins(durationMinutes, bedHHMM, wakeHHMM);
+      triggerPigAnimation('happy');
+      awardCoins(earnedCoins, `おはようぶひ！${bedHHMM}〜${wakeHHMM}を自動記録したよ☀️`);
+    }
+
+    // ==========================================
+    // ちいかわ風 子豚キャラクターSVG描画（帽子着せ替え対応）
+    // ==========================================
+    function renderHatSVG(hatId, strokeColor) {
+      if (!hatId) return '';
+      const newHats = {
+        cap: '<path d="M62 38 Q62 12 87 13 Q109 14 110 35 Q131 33 134 40 Q122 46 62 42 Z" fill="#8bd2f6"/><path d="M68 35 Q88 29 109 35" fill="none"/>',
+        bucket: '<path d="M56 45 L68 19 Q89 14 112 19 L124 45 Q90 52 56 45 Z" fill="#fff0a4"/><path d="M61 37 Q90 42 119 37" fill="none"/><text x="100" y="37" text-anchor="middle" font-size="17" stroke="none">🌼</text>',
+        bunny: '<path d="M61 40 Q61 25 72 25 Q56 3 65 0 Q76 -4 84 24 H96 Q104 -4 115 0 Q124 3 108 25 Q119 25 119 40 Q90 47 61 40 Z" fill="#fff2f9"/><path d="M69 7 L78 24 M111 7 L102 24" stroke="#ee97ba" stroke-linecap="round"/>',
+        chef: '<path d="M68 43 L67 29 C49 29 59 7 73 12 C77 -1 102 -1 107 12 C122 7 131 29 113 29 L112 43 Z" fill="#fff8ed"/><path d="M68 35 H112 M82 24 L84 31 M98 24 L96 31" fill="none"/>'
+      };
+      if (Object.hasOwn(newHats, hatId)) {
+        return `<g stroke="${strokeColor}" stroke-width="2.8" stroke-linejoin="round">${newHats[hatId]}</g>`;
+      }
+      if (hatId === 'straw') {
+        return `
+          <g transform="translate(0, -4)">
+            <ellipse cx="90" cy="40" rx="44" ry="9" fill="#f7dc88" stroke="${strokeColor}" stroke-width="3"/>
+            <path d="M62 40 Q65 18 90 18 Q115 18 118 40 Z" fill="#fae59b" stroke="${strokeColor}" stroke-width="3"/>
+            <path d="M63 34 Q90 38 117 34" fill="none" stroke="#ff70a2" stroke-width="4.5"/>
+          </g>
+        `;
+      }
+      if (hatId === 'beret') {
+        return `
+          <g transform="translate(6, -3) rotate(8 90 34)">
+            <ellipse cx="90" cy="34" rx="31" ry="14" fill="#ff6b8b" stroke="${strokeColor}" stroke-width="3"/>
+            <path d="M90 20 Q93 13 98 15" fill="none" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        `;
+      }
+      if (hatId === 'ribbon') {
+        return `
+          <g transform="translate(26, 22) rotate(22)">
+            <path d="M0 0 L-14 -9 L-14 9 Z" fill="#ff70a2" stroke="${strokeColor}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M0 0 L14 -9 L14 9 Z" fill="#ff70a2" stroke="${strokeColor}" stroke-width="2.8" stroke-linejoin="round"/>
+            <circle cx="0" cy="0" r="4.5" fill="#ffd966" stroke="${strokeColor}" stroke-width="2.5"/>
+          </g>
+        `;
+      }
+      if (hatId === 'nightcap') {
+        return `
+          <g transform="translate(0, -2)">
+            <path d="M62 39 Q82 10 122 24 Q108 38 116 40 Z" fill="#9ad0ff" stroke="${strokeColor}" stroke-width="3" stroke-linejoin="round"/>
+            <rect x="60" y="34" width="58" height="9" rx="4.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="2.8"/>
+            <circle cx="124" cy="25" r="6" fill="#fff3a1" stroke="${strokeColor}" stroke-width="2.5"/>
+          </g>
+        `;
+      }
+      if (hatId === 'crown') {
+        return `
+          <g transform="translate(0, -2)">
+            <path d="M68 35 L73 15 L84 26 L90 12 L96 26 L107 15 L112 35 Z" fill="#ffe26a" stroke="${strokeColor}" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="90" cy="28" r="2.8" fill="#ff70a2"/>
+          </g>
+        `;
+      }
+      return '';
+    }
+
+    function moveFurniture(event) {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const item = event.currentTarget;
+      const position = appState.pig.placedFurniture[item.dataset.furniture];
+      const bounds = item.parentElement.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const start = { x: position.x, y: position.y };
+      const startX = event.clientX;
+      const startY = event.clientY;
+      item.setPointerCapture(event.pointerId);
+      const drag = move => {
+        if (move.pointerId !== event.pointerId) return;
+        setFurniturePosition(item, position,
+          start.x + (move.clientX - startX) / bounds.width * 100,
+          start.y + (move.clientY - startY) / bounds.height * 100);
+      };
+      const stop = end => {
+        if (end.pointerId !== event.pointerId) return;
+        item.removeEventListener('pointermove', drag);
+        item.removeEventListener('lostpointercapture', stop);
+        if (position.x !== start.x || position.y !== start.y) scheduleSave();
+      };
+      item.addEventListener('pointermove', drag);
+      item.addEventListener('lostpointercapture', stop);
+    }
+
+    function setFurniturePosition(item, position, x, y) {
+      position.x = Math.min(100, Math.max(0, x));
+      position.y = Math.min(100, Math.max(0, y));
+      item.style.left = position.x + '%';
+      item.style.top = position.y + '%';
+    }
+
+    function toggleFurnitureEdit() {
+      furnitureEditMode = !furnitureEditMode;
+      renderFurniture();
+    }
+
+    function renderFurniture() {
+      const room = document.getElementById('pig-room-furniture');
+      const placed = appState.pig.placedFurniture;
+      room.replaceChildren();
+      const toggle = document.getElementById('room-edit-btn');
+      toggle.setAttribute('aria-pressed', String(furnitureEditMode));
+      toggle.textContent = furnitureEditMode ? '✓ 模様替えを終了' : '🪑 模様替え';
+      const hint = document.getElementById('furniture-move-hint');
+      hint.hidden = !furnitureEditMode;
+      hint.textContent = Object.keys(placed).length
+        ? '家具をドラッグ、または矢印キーで移動'
+        : 'ショップで家具を買って飾ろう';
+      for (const furniture of SHOP_ITEMS.furniture) {
+        const position = placed[furniture.id];
+        if (!position) continue;
+        const item = document.createElement(furnitureEditMode ? 'button' : 'span');
+        if (furnitureEditMode) item.type = 'button';
+        item.className = 'absolute h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-xl text-center leading-[44px] text-4xl drop-shadow-sm' +
+          (furnitureEditMode ? ' touch-none pointer-events-auto cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-pink-500' : ' pointer-events-none');
+        item.dataset.furniture = furniture.id;
+        if (!furnitureEditMode) item.setAttribute('role', 'img');
+        item.setAttribute('aria-label', furniture.name + (furnitureEditMode ? 'を移動' : ''));
+        item.textContent = furniture.icon;
+        setFurniturePosition(item, position, position.x, position.y);
+        if (!furnitureEditMode) {
+          room.append(item);
+          continue;
+        }
+        item.addEventListener('pointerdown', moveFurniture);
+        item.addEventListener('click', event => event.stopPropagation());
+        item.addEventListener('keydown', event => {
+          const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+          if (!Object.hasOwn(directions, event.key)) return;
+          event.preventDefault();
+          const [dx, dy] = directions[event.key];
+          setFurniturePosition(item, position, position.x + dx * 3, position.y + dy * 3);
+          scheduleSave();
+        });
+        room.append(item);
+      }
+    }
+
+    function renderPigSVG() {
+      const wrapper = document.getElementById('pig-avatar-wrapper');
+      const zzzEl = document.getElementById('pig-zzz-container');
+      if (!wrapper) return;
+
+      const isSleeping = Boolean(appState.activeSleepStart);
+      const latestRec = [...appState.records].sort((a, b) => b.date.localeCompare(a.date))[0];
+      const isSleepy = isSleeping || (latestRec && latestRec.durationMinutes < (appState.targetHours - 1.5) * 60);
+
+      if (zzzEl) {
+        zzzEl.classList.toggle('hidden', !isSleepy);
+      }
+
+      wrapper.classList.remove('animate-pig-idle', 'animate-pig-sleepy');
+      wrapper.classList.add(isSleepy ? 'animate-pig-sleepy' : 'animate-pig-idle');
+
+      // ちいかわ風のやわらかパステルピンク＆こげ茶の手描き太線
+      const bodyColor = '#ffd4e4';
+      const innerEarColor = '#ff9ec0';
+      const strokeColor = '#4a323b';
+      const equippedHat = appState.pig.equippedHat;
+      const outfit = SHOP_ITEMS.clothes.find(item => isRoomItemActive('clothes', item));
+
+      wrapper.innerHTML = `
+        <svg viewBox="0 0 180 180" class="w-full h-full overflow-visible">
+          <!-- ぴょこんと小さな耳 -->
+          <path d="M52 54 C42 35, 62 28, 70 46 Z" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M55 51 C49 40, 60 36, 65 46 Z" fill="${innerEarColor}"/>
+          <path d="M128 54 C138 35, 118 28, 110 46 Z" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M125 51 C131 40, 120 36, 115 46 Z" fill="${innerEarColor}"/>
+
+          <!-- くるんとしっぽ -->
+          <path d="M133 130 Q147 122 143 134 Q139 142 150 137" fill="none" stroke="${strokeColor}" stroke-width="3.2" stroke-linecap="round"/>
+
+          <!-- ぷっくり二頭身ボディ（頭と体がなめらかにつながるフォルム） -->
+          <path d="M46 78 C46 46, 134 46, 134 78 C139 94, 142 114, 136 134 C131 149, 49 149, 44 134 C38 114, 41 94, 46 78 Z"
+                fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.8" stroke-linejoin="round"/>
+
+          ${outfit ? `
+            <path d="M44 105 Q90 118 136 105 C139 117 137 133 132 139 Q90 150 48 139 C43 133 41 117 44 105 Z"
+                  fill="${outfit.color}" stroke="${outfit.trim}" stroke-width="2.5"/>
+            <text x="90" y="133" text-anchor="middle" font-size="16" fill="${outfit.trim}">${outfit.detail}</text>
+          ` : ''}
+          <!-- ちょこんと短い手 -->
+          <path d="M45 106 C32 108, 32 121, 46 121" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M135 106 C148 108, 148 121, 134 121" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
+
+          <!-- ちょこんと短い足 -->
+          <path d="M66 144 C64 157, 78 157, 79 145" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M101 145 C102 157, 116 157, 114 144" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
+
+          <!-- ちいかわ風ほっぺ（ピンク楕円＋斜線） -->
+          <ellipse cx="56" cy="84" rx="10" ry="6" fill="#ff85b3" opacity="0.65"/>
+          <line x1="52" y1="86" x2="55" y2="81" stroke="#e04882" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="57" y1="86" x2="60" y2="81" stroke="#e04882" stroke-width="1.8" stroke-linecap="round"/>
+
+          <ellipse cx="124" cy="84" rx="10" ry="6" fill="#ff85b3" opacity="0.65"/>
+          <line x1="120" y1="86" x2="123" y2="81" stroke="#e04882" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="125" y1="86" x2="128" y2="81" stroke="#e04882" stroke-width="1.8" stroke-linecap="round"/>
+
+          <!-- うるうる黒目 or すやすや目 -->
+          ${
+            isSleepy
+              ? `<path d="M62 73 Q69 79 76 73" fill="none" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round"/>
+                 <path d="M104 73 Q111 79 118 73" fill="none" stroke="${strokeColor}" stroke-width="3.5" stroke-linecap="round"/>`
+              : `<ellipse cx="69" cy="72" rx="6.5" ry="7.2" fill="${strokeColor}"/>
+                 <circle cx="67" cy="69" r="2.6" fill="#ffffff"/>
+                 <circle cx="71" cy="74.5" r="1.2" fill="#ffffff"/>
+                 <ellipse cx="111" cy="72" rx="6.5" ry="7.2" fill="${strokeColor}"/>
+                 <circle cx="109" cy="69" r="2.6" fill="#ffffff"/>
+                 <circle cx="113" cy="74.5" r="1.2" fill="#ffffff"/>`
+          }
+
+          <!-- まゆげ（ちいかわ風ちょこん眉） -->
+          <path d="M64 61 Q69 59 73 61" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M107 61 Q111 59 116 61" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round"/>
+
+          <!-- ぷにっとした豚鼻 -->
+          <ellipse cx="90" cy="82" rx="11.5" ry="8.5" fill="#ff9ec0" stroke="${strokeColor}" stroke-width="3"/>
+          <ellipse cx="86.5" cy="82" rx="2.1" ry="2.8" fill="${strokeColor}"/>
+          <ellipse cx="93.5" cy="82" rx="2.1" ry="2.8" fill="${strokeColor}"/>
+
+          <!-- ω風のちいかわ口 -->
+          <path d="M83 94 Q86.5 98 90 94 Q93.5 98 97 94" fill="none" stroke="${strokeColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- 着せ替え帽子 -->
+          ${renderHatSVG(equippedHat, strokeColor)}
+        </svg>
+      `;
+    }
+
+    function startBedtimeReminderWatcher() {
+      if (reminderWatcherInterval) clearInterval(reminderWatcherInterval);
+      let lastNotifiedKey = '';
+      reminderWatcherInterval = setInterval(() => {
+        if (appState.activeSleepStart) return;
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const [tH, tM] = (appState.targetBedtime || '23:30').split(':').map(Number);
+        const targetMins = tH * 60 + tM;
+        const diff = targetMins - nowMins;
+        const key = `${now.toDateString()}_${appState.targetBedtime}`;
+        if (diff >= 0 && diff <= 30 && lastNotifiedKey !== key) {
+          lastNotifiedKey = key;
+          const speechEl = document.getElementById('pig-speech');
+          if (speechEl) {
+            speechEl.textContent = `「そろそろ目標の就寝時刻 ${appState.targetBedtime} だぶひ〜！準備するぶひ？」`;
+          }
+          showToast(`🌙 目標就寝時刻 ${appState.targetBedtime} まであと${diff}分です！`, 'info');
+        }
+      }, 30000);
+    }
+
+    // ==========================================
+    // フォーム操作・保存・編集・削除
+    // ==========================================
+    const QUALITY_INFO = {
+      1: { icon: '😫', label: '眠い・不調' },
+      2: { icon: '🥱', label: 'やや眠い' },
+      3: { icon: '🙂', label: 'ふつう' },
+      4: { icon: '😊', label: 'よく眠れた' },
+      5: { icon: '😴✨', label: '最高にぐっすり' }
+    };
+
+    function selectQuality(q) {
+      const val = Number(q) || 3;
+      document.getElementById('input-quality').value = val;
+      const labelEl = document.getElementById('quality-label-text');
+      if (labelEl && QUALITY_INFO[val]) {
+        labelEl.textContent = QUALITY_INFO[val].label;
+      }
+      document.querySelectorAll('.q-btn').forEach(btn => {
+        const isSelected = Number(btn.dataset.q) === val;
+        btn.className = isSelected
+          ? 'q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer'
+          : 'q-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer';
+      });
+    }
+
+    function selectCondition(c) {
+      const val = Number(c) || 3;
+      document.getElementById('input-condition').value = val;
+      const labelEl = document.getElementById('condition-label-text');
+      if (labelEl && CONDITION_INFO[val]) {
+        labelEl.textContent = CONDITION_INFO[val].label;
+      }
+      document.querySelectorAll('.c-btn').forEach(btn => {
+        const isSelected = Number(btn.dataset.c) === val;
+        btn.className = isSelected
+          ? 'c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border-2 border-[#ff70a2] opacity-100 transition cursor-pointer'
+          : 'c-btn flex-1 py-1.5 rounded-xl text-lg bg-white dark:bg-night-800 border border-[#5c404a]/30 dark:border-night-600 opacity-50 hover:opacity-100 transition cursor-pointer';
+      });
+    }
+
+    function calcEarnedCoins(durationMinutes, bedtime, waketime) {
+      const rhythm = evaluateRhythm(bedtime, waketime);
+      let coins = 50; // 基本記録コイン
+      if (durationMinutes >= appState.targetHours * 60) coins += 30; // 睡眠時間達成ボーナス
+      if (rhythm.bothOk) coins += 40; // 就寝・起床リズム達成ボーナス
+      else if (rhythm.bedOk || rhythm.wakeOk) coins += 15;
+      return coins;
+    }
+
+    function updatePreviewDuration() {
+      const bed = document.getElementById('input-bedtime').value;
+      const wake = document.getElementById('input-waketime').value;
+      const mins = calculateDurationMinutes(bed, wake);
+      const rhythm = evaluateRhythm(bed, wake);
+      const coinGain = calcEarnedCoins(mins, bed, wake);
+
+      document.getElementById('preview-duration').textContent = formatMinutes(mins);
+      document.getElementById('preview-coin-gain').textContent = `+${coinGain} 🪙`;
+
+      const badgeBox = document.getElementById('preview-rhythm-badge');
+      badgeBox.innerHTML = `
+        <span class="px-2 py-0.5 rounded-full ${rhythm.bedOk ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">就寝 ${formatSignedMinutes(rhythm.bedDiff)}</span>
+        <span class="px-2 py-0.5 rounded-full ${rhythm.wakeOk ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">起床 ${formatSignedMinutes(rhythm.wakeDiff)}</span>
+        ${rhythm.bothOk ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🪙 リズムボーナス対象！</span>' : ''}
+      `;
+    }
+
+    function resetForm() {
+      const todayStr = getTodayDateStr();
+      document.getElementById('edit-record-id').value = '';
+      document.getElementById('form-title').innerHTML = '<span>📝</span> 睡眠を記録する';
+      document.getElementById('submit-sleep-btn').textContent = '記録してコインGET 🪙✨';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      document.getElementById('input-date').value = todayStr;
+      document.getElementById('input-bedtime').value = appState.targetBedtime || '23:30';
+      document.getElementById('input-waketime').value = appState.targetWaketime || '07:00';
+      document.getElementById('input-memo').value = '';
+      document.getElementById('input-health-note').value = '';
+      setNapInputsFromTotalMinutes(0);
+      selectQuality(3);
+      selectCondition(3);
+      selectDrowsiness(2);
+      updatePreviewDuration();
+    }
+
+    function handleSaveSleep(event) {
+      event.preventDefault();
+      const editId = document.getElementById('edit-record-id').value;
+      const date = document.getElementById('input-date').value;
+      const bedtime = document.getElementById('input-bedtime').value;
+      const waketime = document.getElementById('input-waketime').value;
+      const quality = Number(document.getElementById('input-quality').value) || 3;
+      const condition = Number(document.getElementById('input-condition').value) || 3;
+      const drowsiness = Number(document.getElementById('input-drowsiness').value) || 2;
+      const napMinutes = getNapTotalMinutesFromInputs();
+      const memo = document.getElementById('input-memo').value.trim();
+      const healthNote = document.getElementById('input-health-note').value.trim();
+
+      if (!date || !bedtime || !waketime) return;
+      const durationMinutes = calculateDurationMinutes(bedtime, waketime);
+
+      if (editId) {
+        const idx = appState.records.findIndex(r => r.id === editId);
+        if (idx !== -1) {
+          appState.records[idx] = {
+            ...appState.records[idx],
+            date,
+            bedtime,
+            waketime,
+            durationMinutes,
+            quality,
+            condition,
+            drowsiness,
+            napMinutes,
+            memo,
+            healthNote
+          };
+          checkBadges();
+          updateUI();
+          resetForm();
+          showToast('睡眠記録を更新しました！', 'success');
+        }
+        return;
+      }
+
+      const newRecord = {
+        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date,
+        bedtime,
+        waketime,
+        durationMinutes,
+        quality,
+        condition,
+        drowsiness,
+        napMinutes,
+        memo,
+        healthNote
+      };
+
+      appState.records.push(newRecord);
+      const earnedCoins = calcEarnedCoins(durationMinutes, bedtime, waketime);
+      triggerPigAnimation('happy');
+      awardCoins(earnedCoins, '睡眠を記録してコインをゲットしたぶひ！');
+      resetForm();
+    }
+
+    function editSleepRecord(id) {
+      const rec = appState.records.find(r => r.id === id);
+      if (!rec) return;
+      document.getElementById('edit-record-id').value = rec.id;
+      document.getElementById('form-title').innerHTML = '<span>✏️</span> 睡眠記録を編集する';
+      document.getElementById('submit-sleep-btn').textContent = '変更を保存する';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('input-date').value = rec.date;
+      document.getElementById('input-bedtime').value = rec.bedtime;
+      document.getElementById('input-waketime').value = rec.waketime;
+      document.getElementById('input-memo').value = rec.memo || '';
+      document.getElementById('input-health-note').value = rec.healthNote || '';
+      setNapInputsFromTotalMinutes(rec.napMinutes);
+      selectQuality(rec.quality || 3);
+      selectCondition(rec.condition || 3);
+      selectDrowsiness(rec.drowsiness || 2);
+      updatePreviewDuration();
+      document.getElementById('record-form-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function deleteSleepRecord(id) {
+      appState.records = appState.records.filter(r => r.id !== id);
+      checkBadges();
+      updateUI();
+      showToast('睡眠記録を削除しました', 'info');
+    }
+
+    // ==========================================
+    // 期間フィルタリング・グラフ・履歴・バッジ・UI更新
+    // ==========================================
+    function selectPeriod(period) {
+      appState.viewPeriod = period;
+      updateUI();
+    }
+
+    function getFilteredRecords() {
+      const period = appState.viewPeriod || '7d';
+      const sorted = [...appState.records].sort((a, b) => b.date.localeCompare(a.date));
+      if (period === 'all') return sorted;
+
+      const daysMap = { '7d': 7, '1m': 30, '1y': 365 };
+      const days = daysMap[period] || 7;
+      const cutoff = new Date();
+      cutoff.setHours(0, 0, 0, 0);
+      cutoff.setDate(cutoff.getDate() - (days - 1));
+      const cutoffStr = formatDateToYYYYMMDD(cutoff);
+      return sorted.filter(r => r.date >= cutoffStr);
+    }
+
+    function syncPeriodButtonsUI() {
+      const activePeriod = appState.viewPeriod || '7d';
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        if (btn.dataset.period === activePeriod) {
+          btn.className = 'period-btn py-1.5 rounded-full text-xs font-black bg-[#ff70a2] text-white border border-[#5c404a] transition cursor-pointer';
+        } else {
+          btn.className = 'period-btn py-1.5 rounded-full text-xs font-black text-[#5c404a] dark:text-slate-400 hover:text-[#ff5c93] dark:hover:text-white transition cursor-pointer';
+        }
+      });
+      const titleEl = document.getElementById('chart-section-title');
+      if (titleEl) {
+        titleEl.innerHTML = `<span>📊</span> ${PERIOD_LABELS[activePeriod]}の睡眠リズム`;
+      }
+      const histLabel = document.getElementById('history-period-label');
+      if (histLabel) {
+        histLabel.textContent = PERIOD_LABELS[activePeriod];
+      }
+    }
+
+    function timeToMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function calculateDurationMinutes(bedtime, waketime) {
+      if (!bedtime || !waketime) return 0;
+      const bedMins = timeToMinutes(bedtime);
+      const wakeMins = timeToMinutes(waketime);
+      let diff = wakeMins - bedMins;
+      if (diff <= 0) {
+        diff += 24 * 60;
+      }
+      return Math.max(0, diff);
+    }
+
+    function evaluateRhythm(bedtime, waketime) {
+      const tol = Number(appState.toleranceMinutes) || 30;
+      const targetBed = timeToMinutes(appState.targetBedtime || '23:30');
+      const targetWake = timeToMinutes(appState.targetWaketime || '07:00');
+      const actualBed = timeToMinutes(bedtime || '23:30');
+      const actualWake = timeToMinutes(waketime || '07:00');
+
+      const shortestDiff = (a, b) => {
+        let d = a - b;
+        if (d > 720) d -= 1440;
+        if (d < -720) d += 1440;
+        return d;
+      };
+
+      const bedDiff = shortestDiff(actualBed, targetBed);
+      const wakeDiff = shortestDiff(actualWake, targetWake);
+      const bedOk = Math.abs(bedDiff) <= tol;
+      const wakeOk = Math.abs(wakeDiff) <= tol;
+
+      return {
+        bedDiff,
+        wakeDiff,
+        bedOk,
+        wakeOk,
+        bothOk: bedOk && wakeOk
+      };
+    }
+
+    function formatMinutes(totalMins) {
+      const safeMins = Math.max(0, Math.round(Number(totalMins) || 0));
+      const h = Math.floor(safeMins / 60);
+      const m = safeMins % 60;
+      if (m === 0) return `${h}時間`;
+      return `${h}時間 ${m}分`;
+    }
+
+    function formatSignedMinutes(diffMins) {
+      const d = Math.round(Number(diffMins) || 0);
+      if (d === 0) return 'ぴったり';
+      return d > 0 ? `+${d}分` : `${d}分`;
+    }
+
+    let chartDetailRecords = [];
+
+    function syncChartRecordDetails() {
+      const select = document.getElementById('chart-record-select');
+      const selectedId = select.selectedOptions[0]?.dataset.recordId;
+      chartDetailRecords = getFilteredRecords();
+      document.getElementById('chart-record-details').hidden = chartDetailRecords.length === 0;
+      select.replaceChildren();
+      const dateCounts = new Map();
+      chartDetailRecords.forEach((record, index) => {
+        const count = (dateCounts.get(record.date) || 0) + 1;
+        dateCounts.set(record.date, count);
+        const option = new Option(record.date + (count > 1 ? ' (' + count + ')' : ''), String(index));
+        option.dataset.recordId = record.id;
+        select.add(option);
+        if (selectedId === record.id) select.selectedIndex = index;
+      });
+      renderChartRecordDetails();
+    }
+
+    function renderChartRecordDetails() {
+      const select = document.getElementById('chart-record-select');
+      const record = chartDetailRecords[select.selectedIndex];
+      document.getElementById('chart-record-times').textContent = record
+        ? `就寝 ${record.bedtime || '—'}　睡眠 ${formatMinutes(record.durationMinutes)}`
+        : '';
+    }
+
+    function buildChartPoints(period, filteredRecords) {
+      const byDate = new Map();
+      filteredRecords.forEach(r => {
+        const day = byDate.get(r.date);
+        byDate.set(r.date, day
+          ? { minutes: day.minutes + r.durationMinutes }
+          : { minutes: r.durationMinutes, bedtime: r.bedtime });
+      });
+
+      if (period === '7d' || period === '1m') {
+        const count = period === '7d' ? 7 : 30;
+        const pts = [];
+        const today = new Date();
+        for (let i = count - 1; i >= 0; i--) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const ds = formatDateToYYYYMMDD(d);
+          const day = byDate.get(ds);
+          const label = period === '7d' ? `${d.getMonth() + 1}/${d.getDate()}` : (i % 5 === 0 || i === 0 ? `${d.getDate()}` : '');
+          pts.push({ label, bedtime: day?.bedtime, hours: +((day?.minutes ?? 0) / 60).toFixed(1) });
+        }
+        return pts;
+      }
+
+      if (period === '1y') {
+        const pts = [];
+        const today = new Date();
+        for (let i = 11; i >= 0; i--) {
+          const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const matching = filteredRecords.filter(r => r.date.startsWith(ym));
+          const avgMins = matching.length ? matching.reduce((acc, r) => acc + r.durationMinutes, 0) / matching.length : 0;
+          pts.push({ label: `${d.getMonth() + 1}月`, hours: +(avgMins / 60).toFixed(1) });
+        }
+        return pts;
+      }
+
+      const asc = [...filteredRecords].sort((a, b) => a.date.localeCompare(b.date));
+      return asc.map(r => ({
+        label: r.date.slice(5),
+        bedtime: r.bedtime,
+        hours: +(r.durationMinutes / 60).toFixed(1)
+      }));
+    }
+
+    function renderSleepChart() {
+      const container = document.getElementById('sleep-chart-container');
+      if (!container) return;
+
+      const period = appState.viewPeriod || '7d';
+      const filtered = getFilteredRecords();
+      const points = buildChartPoints(period, filtered);
+
+      if (!points.length) {
+        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs font-bold text-[#8c737b]">まだ表示できる睡眠記録がありませんぶひ</div>';
+        return;
+      }
+
+      const svgW = Math.max(1, Math.floor(container.clientWidth || 600));
+      const svgH = 214;
+      const padLeft = 34;
+      const padRight = 12;
+      const padTop = 18;
+      const padBottom = 44;
+      const plotW = Math.max(1, svgW - padLeft - padRight);
+      const plotH = svgH - padTop - padBottom;
+      const maxHours = Math.max(10, appState.targetHours + 2, ...points.map(p => p.hours));
+      const targetY = padTop + plotH - (Math.min(appState.targetHours, maxHours) / maxHours) * plotH;
+
+      const barSlotW = plotW / points.length;
+      const barW = Math.min(36, barSlotW * 0.62);
+      const showValueLabels = points.length <= 12 && barSlotW >= 28;
+      const labelStep = Math.max(1, Math.ceil(52 / barSlotW));
+
+      let barsSvg = '';
+      points.forEach((p, i) => {
+        const x = padLeft + i * barSlotW + (barSlotW - barW) / 2;
+        const hRatio = Math.min(p.hours / maxHours, 1);
+        const barH = Math.max(0, plotH * hRatio);
+        const y = padTop + plotH - barH;
+        const met = p.hours >= appState.targetHours && p.hours > 0;
+        const fill = met ? '#ff70a2' : (p.hours > 0 ? '#9ad0ff' : 'rgba(92,64,74,0.12)');
+        const strokeAttr = p.hours > 0 ? 'stroke="#5c404a" stroke-width="1.8"' : 'stroke="none"';
+        const rx = Math.min(8, barW / 2);
+
+        barsSvg += `
+          <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="${rx}" fill="${fill}" ${strokeAttr}/>
+          ${showValueLabels && p.hours > 0 ? `<text x="${x + barW / 2}" y="${Math.max(padTop + 10, y - 4)}" text-anchor="middle" font-size="10" font-weight="bold" fill="currentColor" opacity="0.8">${p.hours}h</text>` : ''}
+          ${p.label && i % labelStep === 0 ? `<text x="${x + barW / 2}" y="${svgH - 23}" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor" opacity="0.72">${p.label}</text>` : ''}
+          ${p.label && p.bedtime && i % labelStep === 0 ? `<text x="${x + barW / 2}" y="${svgH - 9}" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">🌙 ${escapeHtml(p.bedtime)}</text>` : ''}
+        `;
+      });
+
+      container.innerHTML = `
+        <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="日付ごとの睡眠時間" class="text-[#4a323b] dark:text-slate-200 select-none">
+          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${svgW - padRight}" y2="${padTop + plotH}" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.5"/>
+          <line x1="${padLeft}" y1="${targetY}" x2="${svgW - padRight}" y2="${targetY}" stroke="#ff5c93" stroke-dasharray="4 4" stroke-width="1.8" opacity="0.8"/>
+          <text x="${padLeft - 4}" y="${targetY + 3}" text-anchor="end" font-size="9" font-weight="bold" fill="#ff5c93">${appState.targetHours}h</text>
+          ${barsSvg}
+        </svg>
+      `;
+    }
+
+    function renderStatsAndHistory() {
+      const filtered = getFilteredRecords();
+      const avgHoursEl = document.getElementById('stat-avg-hours');
+      const avgDiffEl = document.getElementById('stat-avg-diff');
+      const goalRateEl = document.getElementById('stat-goal-rate');
+      const rhythmRateEl = document.getElementById('stat-rhythm-rate');
+      const recordCountEl = document.getElementById('stat-record-count');
+
+      document.getElementById('stat-target-label').textContent = appState.targetHours;
+      document.getElementById('stat-tolerance-label').textContent = appState.toleranceMinutes;
+
+      if (!filtered.length) {
+        avgHoursEl.textContent = '--';
+        avgDiffEl.textContent = '記録を増やそう';
+        goalRateEl.textContent = '--';
+        rhythmRateEl.textContent = '--';
+        recordCountEl.textContent = '0';
+      } else {
+        const totalMins = filtered.reduce((sum, r) => sum + r.durationMinutes, 0);
+        const avgHours = +(totalMins / filtered.length / 60).toFixed(1);
+        const diffHours = +(avgHours - appState.targetHours).toFixed(1);
+        avgHoursEl.textContent = avgHours;
+        avgDiffEl.textContent = diffHours >= 0 ? `目標より +${diffHours}h` : `目標まで ${diffHours}h`;
+
+        const goalCount = filtered.filter(r => r.durationMinutes >= appState.targetHours * 60).length;
+        goalRateEl.textContent = Math.round((goalCount / filtered.length) * 100);
+
+        const rhythmCount = filtered.filter(r => evaluateRhythm(r.bedtime, r.waketime).bothOk).length;
+        rhythmRateEl.textContent = Math.round((rhythmCount / filtered.length) * 100);
+
+        recordCountEl.textContent = filtered.length;
+      }
+
+      const listEl = document.getElementById('sleep-history-list');
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl bg-[#f9fbf7] dark:bg-night-900/60 border-2 border-dashed border-[#5c404a]/25">
+            <p class="text-sm font-black text-[#5c404a] dark:text-slate-300">まだこの期間の睡眠ログがないぶひ</p>
+            <p class="text-xs font-bold text-[#8c737b] mt-1">上のフォームから記録するか、「サンプルデータを読み込む」を押してみてね！</p>
+          </div>
+        `;
+        return;
+      }
+
+      const qIcons = { 1: '😫', 2: '🥱', 3: '🙂', 4: '😊', 5: '😴✨' };
+
+      listEl.innerHTML = filtered.map(rec => {
+        const rhythm = evaluateRhythm(rec.bedtime, rec.waketime);
+        const goalMet = rec.durationMinutes >= appState.targetHours * 60;
+        const cond = CONDITION_INFO[rec.condition] || CONDITION_INFO[3];
+        const drowsLabel = DROWSINESS_INFO[rec.drowsiness] || DROWSINESS_INFO[2];
+        const napText = rec.napMinutes > 0 ? `昼寝 ${formatMinutes(rec.napMinutes)}` : '';
+        return `
+          <div class="p-3.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900/75 border-2 border-[#5c404a]/25 dark:border-night-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-black text-sm text-[#4a323b] dark:text-white">${rec.date}</span>
+                <span class="text-xs font-black px-2.5 py-0.5 rounded-full ${goalMet ? 'bg-pink-100 text-[#ff5c93]' : 'bg-sky-100 text-[#2c4257]'}">${formatMinutes(rec.durationMinutes)}</span>
+                <span class="text-sm" title="睡眠の質">${qIcons[rec.quality] || '🙂'}</span>
+                <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#eef8ff] dark:bg-night-800 text-[#2c4257] dark:text-sky-200 border border-[#5c404a]/20" title="起きた時の体調">体調: ${cond.icon} ${cond.label}</span>
+                <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#f3f6ff] dark:bg-night-800 text-[#3b6998] dark:text-sky-300 border border-[#5c404a]/20" title="昼間の眠気">☀️ ${drowsLabel}</span>
+                ${napText ? `<span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#fff7d6] dark:bg-amber-950/60 text-[#8a5a00] dark:text-amber-200 border border-[#5c404a]/20" title="お昼に寝ちゃった時間">💤 ${napText}</span>` : ''}
+                ${rhythm.bothOk ? '<span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 text-[10px] font-black">🪙 リズム達成</span>' : ''}
+              </div>
+              <div class="text-xs font-bold text-[#6e585f] dark:text-slate-300">
+                🌙 ${rec.bedtime} (${formatSignedMinutes(rhythm.bedDiff)}) 〜 ☀️ ${rec.waketime} (${formatSignedMinutes(rhythm.wakeDiff)})
+              </div>
+              ${rec.memo ? `<p class="text-xs font-bold text-[#4a323b] dark:text-slate-200">「${escapeHtml(rec.memo)}」</p>` : ''}
+              ${rec.healthNote ? `<p class="text-xs text-[#4a323b] dark:text-slate-200 whitespace-pre-wrap wrap-anywhere"><strong>体調メモ</strong> ${escapeHtml(rec.healthNote)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 self-end sm:self-center">
+              <button onclick="editSleepRecord('${rec.id}')" class="px-3 py-1 rounded-full text-xs font-black bg-white dark:bg-night-800 border border-[#5c404a]/40 hover:bg-pink-50 cursor-pointer">編集</button>
+              <button onclick="deleteSleepRecord('${rec.id}')" class="px-3 py-1 rounded-full text-xs font-black bg-rose-50 dark:bg-rose-950/50 text-rose-600 border border-rose-200 hover:bg-rose-100 cursor-pointer">削除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderBadges() {
+      const grid = document.getElementById('badges-grid');
+      if (!grid) return;
+      const unlocked = new Set(appState.pig.badges || []);
+      document.getElementById('badge-unlocked-count').textContent = unlocked.size;
+      document.getElementById('badge-total-count').textContent = BADGE_DEFS.length;
+
+      grid.innerHTML = BADGE_DEFS.map(b => {
+        const isOn = unlocked.has(b.id);
+        return `
+          <div class="p-2.5 rounded-2xl border-2 text-center transition ${
+            isOn
+              ? 'bg-[#fff9dc] dark:bg-night-900 border-[#5c404a] dark:border-amber-400/70'
+              : 'bg-slate-100/70 dark:bg-night-900/40 border-[#5c404a]/15 opacity-45 grayscale'
+          }" title="${b.desc}">
+            <div class="text-2xl leading-none mb-1">${b.icon}</div>
+            <div class="text-[11px] font-black text-[#4a323b] dark:text-slate-200 leading-tight">${b.name}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateUI(save = true) {
+      const stageInfo = getStageInfo(appState.pig.level);
+      const reqAff = getRequiredAffectionForLevel(appState.pig.level);
+      const affPct = Math.min(100, Math.round(((appState.pig.affection || 0) / reqAff) * 100));
+      const calcMins = calculateDurationMinutes(appState.targetBedtime, appState.targetWaketime);
+      const coins = appState.pig.coins || 0;
+
+      document.getElementById('header-coin-count').textContent = coins;
+      document.getElementById('header-target-schedule').textContent = `${appState.targetBedtime}〜${appState.targetWaketime}`;
+      document.getElementById('header-target-hours').textContent = appState.targetHours;
+      document.getElementById('card-target-bedtime').textContent = appState.targetBedtime;
+      document.getElementById('card-target-waketime').textContent = appState.targetWaketime;
+      document.getElementById('card-tolerance-min').textContent = appState.toleranceMinutes;
+      document.getElementById('card-target-duration').textContent = formatMinutes(calcMins);
+
+      document.getElementById('pig-stage-badge').textContent = stageInfo.badge;
+      document.getElementById('pig-name-display').textContent = appState.pig.name;
+      document.getElementById('pig-title-display').textContent = stageInfo.title;
+      document.getElementById('pig-coins').textContent = coins;
+      document.getElementById('pig-level').textContent = appState.pig.level;
+      document.getElementById('pig-affection').textContent = appState.pig.affection || 0;
+      document.getElementById('pig-next-affection').textContent = reqAff;
+      document.getElementById('pig-affection-bar').style.width = `${affPct}%`;
+      document.getElementById('streak-count').textContent = calculateStreak(appState.records);
+
+      const speechEl = document.getElementById('pig-speech');
+      if (appState.activeSleepStart) {
+        speechEl.textContent = '「すやすや…夢の中でパンケーキ食べてるぶひ…zzZ」';
+      } else if (appState.pig.equippedHat) {
+        const hat = SHOP_ITEMS.hats.find(h => h.id === appState.pig.equippedHat);
+        if (hat) {
+          speechEl.textContent = `「${hat.name}、とっても似合ってるぶひ〜？♪」`;
+        }
+      }
+
+      renderPigSVG();
+      renderShop();
+      renderMissions();
+      syncPeriodButtonsUI();
+      renderStatsAndHistory();
+      syncChartRecordDetails();
+      renderSleepChart();
+      renderBadges();
+      if (save) scheduleSave();
+    }
+
+    // ==========================================
+    // 設定モーダル・名前変更・サンプルデータ
+    // ==========================================
+    function openSettingsModal() {
+      resetConfirmStep = false;
+      const resetBtn = document.getElementById('reset-data-btn');
+      if (resetBtn) resetBtn.textContent = 'データを初期化（リセット）する';
+
+      document.getElementById('settings-target-bedtime').value = appState.targetBedtime;
+      document.getElementById('settings-target-waketime').value = appState.targetWaketime;
+      selectTolerance(appState.toleranceMinutes || 30);
+      updateSettingsPreview();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function selectTolerance(tol) {
+      document.getElementById('settings-tolerance-val').value = tol;
+      document.querySelectorAll('.tol-btn').forEach(btn => {
+        if (Number(btn.dataset.tol) === tol) {
+          btn.className = 'tol-btn py-2 rounded-full text-xs font-black bg-[#ff70a2] text-white border-2 border-[#5c404a] cursor-pointer';
+        } else {
+          btn.className = 'tol-btn py-2 rounded-full text-xs font-black bg-white dark:bg-night-800 border border-[#5c404a]/40 dark:border-night-600 text-[#5c404a] dark:text-slate-300 cursor-pointer';
+        }
+      });
+    }
+
+    function updateSettingsPreview() {
+      const bed = document.getElementById('settings-target-bedtime').value;
+      const wake = document.getElementById('settings-target-waketime').value;
+      if (!bed || !wake) return;
+      const mins = calculateDurationMinutes(bed, wake);
+      const hrs = +(mins / 60).toFixed(1);
+      document.getElementById('settings-calc-duration').textContent = `${formatMinutes(mins)} (${hrs}h)`;
+    }
+
+    function saveSettings() {
+      const bed = document.getElementById('settings-target-bedtime').value;
+      const wake = document.getElementById('settings-target-waketime').value;
+      const tol = Number(document.getElementById('settings-tolerance-val').value);
+
+      appState.targetBedtime = bed;
+      appState.targetWaketime = wake;
+      appState.toleranceMinutes = tol;
+      const mins = calculateDurationMinutes(bed, wake);
+      appState.targetHours = +(mins / 60).toFixed(1);
+
+      if (!document.getElementById('edit-record-id').value) {
+        document.getElementById('input-bedtime').value = bed;
+        document.getElementById('input-waketime').value = wake;
+      }
+
+      checkBadges();
+      updateTimerUI();
+      updateUI();
+      updatePreviewDuration();
+      closeSettingsModal();
+      showToast(`目標スケジュールを ${bed}〜${wake} (±${tol}分) に設定しました！`, 'success');
+    }
+
+    function editPigName() {
+      document.getElementById('pig-name-input').value = appState.pig.name;
+      document.getElementById('name-modal').classList.remove('hidden');
+    }
+
+    function savePigName() {
+      const name = document.getElementById('pig-name-input').value.trim();
+      if (name) {
+        appState.pig.name = name;
+        updateUI();
+        showToast(`子豚の名前を「${name}」にしました！`, 'success');
+      }
+      document.getElementById('name-modal').classList.add('hidden');
+    }
+
+    function confirmResetData() {
+      const btn = document.getElementById('reset-data-btn');
+      if (!resetConfirmStep) {
+        resetConfirmStep = true;
+        btn.textContent = '本当にすべてのデータを消去しますか？（もう一度クリックで実行）';
+        return;
+      }
+      appState = getDefaultState();
+      furnitureEditMode = false;
+      ownedShopOnly = false;
+      renderFurniture();
+      closeSettingsModal();
+      applyTheme();
+      resetForm();
+      updateTimerUI();
+      updateUI();
+    }
+
+    // 今週（月〜日）のサンプルデータを生成（週間ミッションもすぐ試せる）
+    function loadSampleData() {
+      const weekInfo = getCurrentWeekMonToSunStatus();
+      const presets = [
+        { bed: '00:15', wake: '06:45', q: 2, memo: '月曜から少し夜更かしして眠かった…' },
+        { bed: '23:30', wake: '07:15', q: 4, memo: 'スッキリ気持ちよく起きた！' },
+        { bed: '23:25', wake: '07:05', q: 5, memo: '就寝も起床も目標ぴったり！' },
+        { bed: '00:30', wake: '06:30', q: 2, memo: '6時間睡眠。今日は早めに寝よう' },
+        { bed: '23:15', wake: '06:50', q: 4, memo: '朝スッキリ目が覚めた！' },
+        { bed: '23:35', wake: '07:00', q: 5, memo: '週末も理想的なリズムで快眠✨' },
+        { bed: '23:20', wake: '07:00', q: 5, memo: '月〜日まで1週間毎日記録達成！' }
+      ];
+
+      const recordedDates = new Set(appState.records.map(record => record.date));
+      const newRecords = weekInfo.days.flatMap((dayObj, idx) => {
+        if (recordedDates.has(dayObj.date)) return [];
+        const s = presets[idx];
+        return {
+          id: 'sample_' + idx + '_' + Date.now(),
+          date: dayObj.date,
+          bedtime: s.bed,
+          waketime: s.wake,
+          durationMinutes: calculateDurationMinutes(s.bed, s.wake),
+          quality: s.q,
+          memo: s.memo
+        };
+      });
+
+      if (!newRecords.length) {
+        showToast('今週はすでに毎日分の睡眠記録があるぶひ！', 'info');
+        return;
+      }
+      appState.records.push(...newRecords);
+      appState.pig.coins = (appState.pig.coins || 0) + 250;
+
+      checkBadges();
+      updateUI();
+      showToast('✨ 今週（月〜日）のサンプルデータ読込＆ +250 🪙 を獲得しました！', 'success');
+    }
+
+    // ==========================================
+    // 初期化
+    // ==========================================
+    function renderRestoredProgress() {
+      renderFurniture();
+      applyTheme();
+      resetForm();
+      updateTimerUI();
+      updateUI(false);
+    }
+
+    function initializePreview() {
+      renderRestoredProgress();
+      void restoreProgress(readLocalProgress());
+      window.addEventListener('pagehide', saveProgress);
+      startBedtimeReminderWatcher();
+
+      timerInterval = setInterval(() => {
+        if (petCoinDay !== getTodayDateStr()) renderPetCoinStatus();
+        if (appState.activeSleepStart) {
+          updateLiveElapsed();
+        }
+      }, 1000);
+
+      const chartResize = new ResizeObserver(renderSleepChart);
+      chartResize.observe(document.getElementById('sleep-chart-container'));
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initializePreview, { once: true });
+    } else {
+      initializePreview();
+    }
+  </script>
+</div>
+
+</body>
+</html>
