@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<link rel="apple-touch-icon" href="icon.jpg">
+    <link rel="apple-touch-icon" href="icon.jpg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ねむねむピッグ - 睡眠記録＆子豚育成</title>
@@ -172,8 +172,13 @@
       background: rgba(156, 163, 175, 0.4);
       border-radius: 9999px;
     }
+
+    html, body { max-width:100%; overflow-x:clip; }
+    #nemunemu-preview main > div, #nemunemu-preview section, #sleep-form div { min-width:0; }
+    #nemunemu-preview input, #nemunemu-preview textarea { max-width:100%; min-width:0; box-sizing:border-box; }
+    .coin-symbol { display:inline-block; width:1em; height:1em; vertical-align:-.13em; background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ffcf55' stroke='%23885424' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='7' fill='%23ffe99a' stroke='%23d89b32'/%3E%3Cpath d='M12 7v10M9 9h4a2 2 0 0 1 0 4H9' fill='none' stroke='%23885424' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+    @media(max-width:480px) { #nemunemu-preview header > div { padding-inline:10px; } #nemunemu-preview header h1 { font-size:17px; } #nemunemu-preview header p { font-size:9px; } #nemunemu-preview main { padding-inline:10px; } #nemunemu-preview main section { padding-inline:14px; } #btn-mission-outdoor,#btn-mission-weekly { padding-inline:8px; white-space:normal; } #toast-container { max-width:calc(100vw - 32px); } #quality-selector button,#condition-selector button { min-width:0; } input[type=date],input[type=time] { appearance:none; } }
   </style>
-</head>
 </head>
 <body>
 <div id="nemunemu-preview" lang="ja" class="dark bg-[#fdf8f5] text-slate-800 dark:bg-night-900 dark:text-slate-100 pb-20 md:pb-10 selection:bg-pig-300 selection:text-white">
@@ -596,7 +601,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <input type="number" id="input-nap-hours" aria-label="昼寝の時間" min="0" max="15" step="1" placeholder="0" class="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-pink-400" />
                 <span class="text-xs font-black text-[#4a323b] dark:text-slate-200">時間</span>
-                <input type="number" id="input-nap-minutes" aria-label="昼寝の分" min="0" max="59" step="5" placeholder="30" class="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-pink-400" />
+                <input type="number" id="input-nap-minutes" aria-label="昼寝の分" min="0" max="59" step="1" placeholder="30" class="w-16 px-2.5 py-1.5 rounded-xl bg-white dark:bg-night-800 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-pink-400" />
                 <span class="text-xs font-black text-[#4a323b] dark:text-slate-200">分</span>
               </div>
               <p class="text-[10px] font-bold text-[#6e585f] dark:text-slate-400 mt-1">※時間だけでも分だけでもOK（空欄や0で寝てない扱い）</p>
@@ -716,6 +721,9 @@
           <button onclick="loadSampleData(); closeSettingsModal();" class="chiikawa-btn w-full py-2.5 rounded-full bg-[#fff7c2] hover:bg-[#ffef96] dark:bg-night-700 dark:hover:bg-night-600 text-[#5c404a] dark:text-amber-200 font-black text-sm border-[#5c404a] dark:border-night-600 cursor-pointer">
             今週（月〜日）のサンプルデータをセット
           </button>
+          <button type="button" onclick="exportBackup()" class="chiikawa-btn w-full py-2 rounded-full bg-white text-[#5c404a] border-[#5c404a] font-black text-sm">💾 バックアップを保存</button>
+          <button type="button" onclick="document.getElementById('backup-input').click()" class="chiikawa-btn w-full py-2 rounded-full bg-white text-[#5c404a] border-[#5c404a] font-black text-sm">📂 バックアップを復元</button>
+          <input type="file" id="backup-input" accept=".json,application/json" hidden onchange="importBackup(this)">
           <button onclick="confirmResetData()" id="reset-data-btn" class="w-full py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-bold text-xs transition cursor-pointer mt-2">
             データを初期化（リセット）する
           </button>
@@ -827,7 +835,7 @@
       const safe = Math.max(0, Math.round(Number(totalMins) || 0));
       if (safe === 0) {
         document.getElementById('input-nap-hours').value = '';
-        setNapInputsFromTotalMinutes(0);
+        document.getElementById('input-nap-minutes').value = '';
         return;
       }
       const h = Math.floor(safe / 60);
@@ -905,7 +913,7 @@
       hasLocalChanges = true;
       savePending = true;
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(saveProgress, 150);
+      saveProgress();
     }
 
     function readLocalProgress() {
@@ -922,7 +930,6 @@
 
     function saveProgress() {
       if (restoreBlocked || !savePending) return;
-      savePending = false;
       try {
         localStorage.setItem(LOCAL_SAVE_KEY, JSON.stringify({
           privateContent: {
@@ -931,10 +938,27 @@
             petCoinReward: { day: petCoinDay, count: petCoinCount }
           }
         }));
+        savePending = false;
         reportSaveProblem('');
       } catch (error) {
-        reportSaveProblem('このブラウザで保存できませんでした。前回の保存データは保持されています。');
+        reportSaveProblem('端末に保存できませんでした。設定からバックアップを保存してください。');
       }
+    }
+    function exportBackup() {
+      const data = { privateContent: { version: 1, progress: appState, petCoinReward: { day: petCoinDay, count: petCoinCount } } };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+      const a = document.createElement('a'); a.href = url; a.download = 'nemunemu-backup-' + getTodayDateStr() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    async function importBackup(input) {
+      try {
+        const file = input.files[0]; if (!file) return;
+        const data = JSON.parse(await file.text()); const p = data?.privateContent?.progress;
+        if (data?.privateContent?.version !== 1 || !Array.isArray(p?.records) || !p.pig || !Number.isFinite(p.pig.coins) || !p.missions) throw Error('invalid');
+        if (!confirm('現在のデータをバックアップの内容で置き換えますか？')) return;
+        hasLocalChanges = false; petCoinCount = 0;
+        await restoreProgress(data);
+        if (!restoreBlocked) { scheduleSave(); closeSettingsModal(); showToast('バックアップを復元しました', 'success'); }
+      } catch(e) { alert('バックアップを読み込めませんでした。'); } finally { input.value = ''; }
     }
     async function restoreProgress(state) {
       restorePetCoinCount(state);
@@ -2543,9 +2567,17 @@
     }
 
     function initializePreview() {
-      renderRestoredProgress();
+      const root = document.getElementById('nemunemu-preview');
+      function replaceCoins() {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const nodes = [];
+        while (walker.nextNode()) { const n = walker.currentNode; if (n.nodeValue.includes('🪙') && !n.parentElement.closest('script,style,textarea,input')) nodes.push(n); }
+        for (const n of nodes) { const f = document.createDocumentFragment(); n.nodeValue.split('🪙').forEach((part,i) => { if(i) { const coin = document.createElement('span'); coin.className='coin-symbol'; coin.setAttribute('role','img'); coin.setAttribute('aria-label','コイン'); f.append(coin); } f.append(document.createTextNode(part)); }); n.replaceWith(f); }
+      }
+      new MutationObserver(replaceCoins).observe(root,{childList:true,characterData:true,subtree:true});
+      renderRestoredProgress(); replaceCoins();
       void restoreProgress(readLocalProgress());
       window.addEventListener('pagehide', saveProgress);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
       startBedtimeReminderWatcher();
 
       timerInterval = setInterval(() => {
