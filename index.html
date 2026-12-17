@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <link rel="apple-touch-icon" href="icon.jpg">
   <meta charset="utf-8">
+  <link rel="apple-touch-icon" href="icon.jpg">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ねむねむピッグ - 睡眠記録＆子豚育成</title>
   <style>
@@ -313,6 +313,7 @@
                 <button type="button" id="shop-tab-food" onclick="switchShopTab('food')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#ff70a2] text-white cursor-pointer">🍎 おやつ</button>
                 <button type="button" id="shop-tab-hat" onclick="switchShopTab('hat')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">🎩 帽子</button>
                 <button type="button" id="shop-tab-clothes" onclick="switchShopTab('clothes')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">👕 服</button>
+                <button type="button" id="shop-tab-shoes" onclick="switchShopTab('shoes')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black cursor-pointer">👟 靴</button>
                 <button type="button" id="shop-tab-furniture" onclick="switchShopTab('furniture')" class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-[#5c404a] dark:text-slate-300 cursor-pointer">🪑 家具</button>
               </div>
             </div>
@@ -608,6 +609,10 @@
             </div>
           </div>
 
+          <label class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7d6] dark:bg-night-800 border-2 border-[#5c404a]/30 cursor-pointer">
+            <input type="checkbox" id="input-self-wake" class="w-5 h-5 shrink-0 accent-pink-500" />
+            <span class="text-xs font-black text-[#4a323b] dark:text-white">☀️ 今日は起こしてもらわずに自分で起きられた！<span class="block mt-1 text-[#ff5c93]">追加30コイン（1日1回）</span></span>
+          </label>
           <!-- 気分・ひとことメモ -->
           <div class="flex flex-col sm:flex-row gap-3">
             <input type="text" id="input-memo" placeholder="夢の内容や寝起きの気分メモ（任意）" maxlength="60" class="flex-1 px-4 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
@@ -783,6 +788,14 @@
         { id: 'sailor', icon: '⚓', name: 'セーラー服', price: 1900, color: '#e3f4ff', trim: '#2f577b', detail: '⚓' },
         { id: 'cape', icon: '🌙', name: 'お月さまケープ', price: 2500, color: '#8d91d7', trim: '#34336d', detail: '☾' }
       ],
+      shoes: [
+        { id: 'pink_slippers', icon: '🩴', name: 'ぴんくスリッパ', price: 600, color: '#ffaacb', trim: '#b94b79', detail: '♡' },
+        { id: 'mint_sneakers', icon: '👟', name: 'ミントスニーカー', price: 1000, color: '#a8e4ca', trim: '#40876f', detail: '≡' },
+        { id: 'rain_boots', icon: '🥾', name: 'きいろの長ぐつ', price: 1500, color: '#ffe28c', trim: '#815817', detail: '•' },
+        { id: 'berry_shoes', icon: '🥿', name: 'いちごシューズ', price: 2000, color: '#f98ba8', trim: '#a92d58', detail: '♥' },
+        { id: 'star_shoes', icon: '✨', name: 'お星さまシューズ', price: 3200, color: '#bcb9fa', trim: '#514b93', detail: '★' },
+        { id: 'royal_shoes', icon: '👑', name: '王冠のくつ', price: 5000, color: '#ffdb75', trim: '#93621c', detail: '♛' }
+      ],
       furniture: [
         { id: 'plant', icon: '🪴', name: '観葉植物', price: 500 },
         { id: 'sofa', icon: '🛋️', name: 'ソファとランプ', price: 1600 },
@@ -878,11 +891,14 @@
           equippedHat: null,
           ownedClothes: [],
           equippedClothes: null,
+          ownedShoes: [],
+          equippedShoes: null,
           ownedFurniture: [],
           placedFurniture: {},
           badges: []
         },
         missions: {
+          selfWakeClaimedDates: [],
           outdoorClaimedDates: [],
           weeklyClaimedKeys: []
         },
@@ -1216,13 +1232,14 @@
 
     const ROOM_SHOP = {
       clothes: { owned: 'ownedClothes', use: '着る', remove: '脱ぐ', active: '着用中' },
+      shoes: { owned: 'ownedShoes', use: '履く', remove: '脱ぐ', active: '着用中' },
       furniture: { owned: 'ownedFurniture', use: '飾る', remove: '片づける', active: '設置中' }
     };
 
     function isRoomItemActive(tab, item) {
       return tab === 'clothes'
         ? appState.pig.equippedClothes === item.id
-        : Boolean(appState.pig.placedFurniture[item.id]);
+        : tab === 'shoes' ? appState.pig.equippedShoes === item.id : Boolean(appState.pig.placedFurniture[item.id]);
     }
 
     function chooseRoomItem(tab, id) {
@@ -1242,6 +1259,8 @@
       const selected = active ? null : id;
       if (tab === 'clothes') {
         pig.equippedClothes = selected;
+      } else if (tab === 'shoes') {
+        pig.equippedShoes = selected;
       } else {
         if (selected) {
           const spots = [
@@ -1285,7 +1304,7 @@
     function renderShop() {
       const tab = appState.shopTab || 'food';
       document.getElementById('shop-owned-btn').setAttribute('aria-pressed', String(ownedShopOnly));
-      for (const category of ['food', 'hat', 'clothes', 'furniture']) {
+      for (const category of ['food', 'hat', 'clothes', 'shoes', 'furniture']) {
         const button = document.getElementById('shop-tab-' + category);
         const active = tab === category;
         button.setAttribute('aria-pressed', String(active));
@@ -1580,6 +1599,7 @@
       document.getElementById('input-date').value = dateStr;
       document.getElementById('input-bedtime').value = bedHHMM;
       document.getElementById('input-waketime').value = wakeHHMM;
+      document.getElementById('input-self-wake').checked = false;
       document.getElementById('input-memo').value = '';
       document.getElementById('input-health-note').value = '';
       selectQuality(3);
@@ -1768,6 +1788,7 @@
       const strokeColor = '#4a323b';
       const equippedHat = appState.pig.equippedHat;
       const outfit = SHOP_ITEMS.clothes.find(item => isRoomItemActive('clothes', item));
+      const shoes = SHOP_ITEMS.shoes.find(item => isRoomItemActive('shoes', item));
 
       wrapper.innerHTML = `
         <svg viewBox="0 0 180 180" class="w-full h-full overflow-visible">
@@ -1797,6 +1818,7 @@
           <path d="M66 144 C64 157, 78 157, 79 145" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
           <path d="M101 145 C102 157, 116 157, 114 144" fill="${bodyColor}" stroke="${strokeColor}" stroke-width="3.6" stroke-linecap="round"/>
 
+          ${shoes ? [72,108].map(x => `<g><path d="M${x-8} 144 Q${x} 147 ${x+8} 144 L${x+10} 152 Q${x+10} 159 ${x} 159 Q${x-12} 159 ${x-11} 152 Z" fill="${shoes.color}" stroke="${shoes.trim}" stroke-width="2.5"/><text x="${x}" y="155" text-anchor="middle" font-size="9" fill="${shoes.trim}">${shoes.detail}</text></g>`).join('') : ''}
           <!-- ちいかわ風ほっぺ（ピンク楕円＋斜線） -->
           <ellipse cx="56" cy="84" rx="10" ry="6" fill="#ff85b3" opacity="0.65"/>
           <line x1="52" y1="86" x2="55" y2="81" stroke="#e04882" stroke-width="1.8" stroke-linecap="round"/>
@@ -1936,6 +1958,7 @@
       document.getElementById('input-date').value = todayStr;
       document.getElementById('input-bedtime').value = appState.targetBedtime || '23:30';
       document.getElementById('input-waketime').value = appState.targetWaketime || '07:00';
+      document.getElementById('input-self-wake').checked = false;
       document.getElementById('input-memo').value = '';
       document.getElementById('input-health-note').value = '';
       setNapInputsFromTotalMinutes(0);
@@ -1943,6 +1966,13 @@
       selectCondition(3);
       selectDrowsiness(2);
       updatePreviewDuration();
+    }
+
+    function claimSelfWakeBonus(date, selfWake) {
+      const dates = appState.missions.selfWakeClaimedDates;
+      if (!selfWake || dates.includes(date)) return 0;
+      dates.push(date);
+      return 30;
     }
 
     function handleSaveSleep(event) {
@@ -1955,6 +1985,7 @@
       const condition = Number(document.getElementById('input-condition').value) || 3;
       const drowsiness = Number(document.getElementById('input-drowsiness').value) || 2;
       const napMinutes = getNapTotalMinutesFromInputs();
+      const selfWake = document.getElementById('input-self-wake').checked;
       const memo = document.getElementById('input-memo').value.trim();
       const healthNote = document.getElementById('input-health-note').value.trim();
 
@@ -1974,13 +2005,14 @@
             condition,
             drowsiness,
             napMinutes,
+            selfWake,
             memo,
             healthNote
           };
-          checkBadges();
-          updateUI();
+          const bonus = claimSelfWakeBonus(date, selfWake);
+          if (bonus) awardCoins(bonus, '自力起床ボーナス！');
+          else { checkBadges(); updateUI(); showToast('睡眠記録を更新しました！', 'success'); }
           resetForm();
-          showToast('睡眠記録を更新しました！', 'success');
         }
         return;
       }
@@ -1995,14 +2027,16 @@
         condition,
         drowsiness,
         napMinutes,
+        selfWake,
         memo,
         healthNote
       };
 
       appState.records.push(newRecord);
-      const earnedCoins = calcEarnedCoins(durationMinutes, bedtime, waketime);
+      const bonus = claimSelfWakeBonus(date, selfWake);
+      const earnedCoins = calcEarnedCoins(durationMinutes, bedtime, waketime) + bonus;
       triggerPigAnimation('happy');
-      awardCoins(earnedCoins, '睡眠を記録してコインをゲットしたぶひ！');
+      awardCoins(earnedCoins, bonus ? '睡眠記録＋自力起床ボーナス30コイン！' : '睡眠を記録してコインをゲットしたぶひ！');
       resetForm();
     }
 
@@ -2016,6 +2050,7 @@
       document.getElementById('input-date').value = rec.date;
       document.getElementById('input-bedtime').value = rec.bedtime;
       document.getElementById('input-waketime').value = rec.waketime;
+      document.getElementById('input-self-wake').checked = rec.selfWake === true;
       document.getElementById('input-memo').value = rec.memo || '';
       document.getElementById('input-health-note').value = rec.healthNote || '';
       setNapInputsFromTotalMinutes(rec.napMinutes);
@@ -2324,6 +2359,7 @@
                 <span class="text-sm" title="睡眠の質">${qIcons[rec.quality] || '🙂'}</span>
                 <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#eef8ff] dark:bg-night-800 text-[#2c4257] dark:text-sky-200 border border-[#5c404a]/20" title="起きた時の体調">体調: ${cond.icon} ${cond.label}</span>
                 <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#f3f6ff] dark:bg-night-800 text-[#3b6998] dark:text-sky-300 border border-[#5c404a]/20" title="昼間の眠気">☀️ ${drowsLabel}</span>
+                ${rec.selfWake ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800">☀️ 自分で起きられた</span>' : ''}
                 ${napText ? `<span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#fff7d6] dark:bg-amber-950/60 text-[#8a5a00] dark:text-amber-200 border border-[#5c404a]/20" title="お昼に寝ちゃった時間">💤 ${napText}</span>` : ''}
                 ${rhythm.bothOk ? '<span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 text-[10px] font-black">🪙 リズム達成</span>' : ''}
               </div>
