@@ -516,7 +516,7 @@
             <!-- 起床日（日付） -->
             <div>
               <label class="block text-xs font-black text-[#5c404a] dark:text-slate-300 mb-1">日付（起床日）</label>
-              <input type="date" id="input-date" required class="w-full px-3.5 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
+              <input type="date" id="input-date" required onchange="updatePreviewDuration()" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#f9fbf7] dark:bg-night-900 border-2 border-[#5c404a]/40 dark:border-night-600 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400" />
             </div>
 
             <!-- 就寝時刻 -->
@@ -610,8 +610,20 @@
           </div>
 
           <label class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7d6] dark:bg-night-800 border-2 border-[#5c404a]/30 cursor-pointer">
-            <input type="checkbox" id="input-self-wake" class="w-5 h-5 shrink-0 accent-pink-500" />
+            <input type="checkbox" id="input-self-wake" onchange="updatePreviewDuration()" class="w-5 h-5 shrink-0 accent-pink-500" />
             <span class="text-xs font-black text-[#4a323b] dark:text-white">☀️ 今日は起こしてもらわずに自分で起きられた！<span class="block mt-1 text-[#ff5c93]">追加30コイン（1日1回）</span></span>
+          </label>
+          <label class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7d6] dark:bg-night-800 border-2 border-[#5c404a]/30 cursor-pointer">
+            <input type="checkbox" id="input-no-snooze" onchange="updatePreviewDuration()" class="w-5 h-5 shrink-0 accent-pink-500" />
+            <span class="text-xs font-black text-[#4a323b] dark:text-white">二度寝しなかった<span class="block mt-1 text-[#ff5c93]">追加20コイン（1日1回）</span></span>
+          </label>
+          <label class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7d6] dark:bg-night-800 border-2 border-[#5c404a]/30 cursor-pointer">
+            <input type="checkbox" id="input-out-of-bed" onchange="updatePreviewDuration()" class="w-5 h-5 shrink-0 accent-pink-500" />
+            <span class="text-xs font-black text-[#4a323b] dark:text-white">起床後15分以内に布団から出た<span class="block mt-1 text-[#ff5c93]">追加20コイン（1日1回）</span></span>
+          </label>
+          <label class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7d6] dark:bg-night-800 border-2 border-[#5c404a]/30 cursor-pointer">
+            <input type="checkbox" id="input-on-time-wake" onchange="updatePreviewDuration()" class="w-5 h-5 shrink-0 accent-pink-500" />
+            <span class="text-xs font-black text-[#4a323b] dark:text-white">目標起床時刻までに起きた<span class="block mt-1 text-[#ff5c93]">追加30コイン（1日1回）</span></span>
           </label>
           <!-- 気分・ひとことメモ -->
           <div class="flex flex-col sm:flex-row gap-3">
@@ -899,6 +911,9 @@
         },
         missions: {
           selfWakeClaimedDates: [],
+          noSnoozeClaimedDates: [],
+          outOfBedClaimedDates: [],
+          onTimeWakeClaimedDates: [],
           outdoorClaimedDates: [],
           weeklyClaimedKeys: []
         },
@@ -1599,7 +1614,7 @@
       document.getElementById('input-date').value = dateStr;
       document.getElementById('input-bedtime').value = bedHHMM;
       document.getElementById('input-waketime').value = wakeHHMM;
-      document.getElementById('input-self-wake').checked = false;
+      setMorningChecks();
       document.getElementById('input-memo').value = '';
       document.getElementById('input-health-note').value = '';
       selectQuality(3);
@@ -1936,7 +1951,9 @@
       const wake = document.getElementById('input-waketime').value;
       const mins = calculateDurationMinutes(bed, wake);
       const rhythm = evaluateRhythm(bed, wake);
-      const coinGain = calcEarnedCoins(mins, bed, wake);
+      const date = document.getElementById('input-date').value;
+      const editing = Boolean(document.getElementById('edit-record-id').value);
+      const coinGain = (editing ? 0 : calcEarnedCoins(mins, bed, wake)) + morningBonus(date, readMorningChecks());
 
       document.getElementById('preview-duration').textContent = formatMinutes(mins);
       document.getElementById('preview-coin-gain').textContent = `+${coinGain} 🪙`;
@@ -1958,7 +1975,7 @@
       document.getElementById('input-date').value = todayStr;
       document.getElementById('input-bedtime').value = appState.targetBedtime || '23:30';
       document.getElementById('input-waketime').value = appState.targetWaketime || '07:00';
-      document.getElementById('input-self-wake').checked = false;
+      setMorningChecks();
       document.getElementById('input-memo').value = '';
       document.getElementById('input-health-note').value = '';
       setNapInputsFromTotalMinutes(0);
@@ -1968,11 +1985,31 @@
       updatePreviewDuration();
     }
 
-    function claimSelfWakeBonus(date, selfWake) {
-      const dates = appState.missions.selfWakeClaimedDates;
-      if (!selfWake || dates.includes(date)) return 0;
-      dates.push(date);
-      return 30;
+    const MORNING_BONUSES = [
+      { field: 'selfWake', input: 'input-self-wake', ledger: 'selfWakeClaimedDates', coins: 30 },
+      { field: 'noSnooze', input: 'input-no-snooze', ledger: 'noSnoozeClaimedDates', coins: 20 },
+      { field: 'outOfBed', input: 'input-out-of-bed', ledger: 'outOfBedClaimedDates', coins: 20 },
+      { field: 'onTimeWake', input: 'input-on-time-wake', ledger: 'onTimeWakeClaimedDates', coins: 30 },
+    ];
+
+    function readMorningChecks() {
+      return Object.fromEntries(MORNING_BONUSES.map(item => [item.field, document.getElementById(item.input).checked]));
+    }
+
+    function setMorningChecks(record = {}) {
+      for (const item of MORNING_BONUSES) document.getElementById(item.input).checked = record[item.field] === true;
+    }
+
+    function morningBonus(date, checks, claim = false) {
+      if (!date) return 0;
+      let total = 0;
+      for (const item of MORNING_BONUSES) {
+        const dates = appState.missions[item.ledger];
+        if (checks[item.field] !== true || dates.includes(date)) continue;
+        total += item.coins;
+        if (claim) dates.push(date);
+      }
+      return total;
     }
 
     function handleSaveSleep(event) {
@@ -1985,7 +2022,7 @@
       const condition = Number(document.getElementById('input-condition').value) || 3;
       const drowsiness = Number(document.getElementById('input-drowsiness').value) || 2;
       const napMinutes = getNapTotalMinutesFromInputs();
-      const selfWake = document.getElementById('input-self-wake').checked;
+      const morningChecks = readMorningChecks();
       const memo = document.getElementById('input-memo').value.trim();
       const healthNote = document.getElementById('input-health-note').value.trim();
 
@@ -2005,12 +2042,12 @@
             condition,
             drowsiness,
             napMinutes,
-            selfWake,
+            ...morningChecks,
             memo,
             healthNote
           };
-          const bonus = claimSelfWakeBonus(date, selfWake);
-          if (bonus) awardCoins(bonus, '自力起床ボーナス！');
+          const bonus = morningBonus(date, morningChecks, true);
+          if (bonus) awardCoins(bonus, '朝のがんばりボーナス！');
           else { checkBadges(); updateUI(); showToast('睡眠記録を更新しました！', 'success'); }
           resetForm();
         }
@@ -2027,16 +2064,16 @@
         condition,
         drowsiness,
         napMinutes,
-        selfWake,
+        ...morningChecks,
         memo,
         healthNote
       };
 
       appState.records.push(newRecord);
-      const bonus = claimSelfWakeBonus(date, selfWake);
+      const bonus = morningBonus(date, morningChecks, true);
       const earnedCoins = calcEarnedCoins(durationMinutes, bedtime, waketime) + bonus;
       triggerPigAnimation('happy');
-      awardCoins(earnedCoins, bonus ? '睡眠記録＋自力起床ボーナス30コイン！' : '睡眠を記録してコインをゲットしたぶひ！');
+      awardCoins(earnedCoins, bonus ? `睡眠記録＋朝のがんばりボーナス${bonus}コイン！` : '睡眠を記録してコインをゲットしたぶひ！');
       resetForm();
     }
 
@@ -2050,7 +2087,7 @@
       document.getElementById('input-date').value = rec.date;
       document.getElementById('input-bedtime').value = rec.bedtime;
       document.getElementById('input-waketime').value = rec.waketime;
-      document.getElementById('input-self-wake').checked = rec.selfWake === true;
+      setMorningChecks(rec);
       document.getElementById('input-memo').value = rec.memo || '';
       document.getElementById('input-health-note').value = rec.healthNote || '';
       setNapInputsFromTotalMinutes(rec.napMinutes);
@@ -2360,6 +2397,9 @@
                 <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#eef8ff] dark:bg-night-800 text-[#2c4257] dark:text-sky-200 border border-[#5c404a]/20" title="起きた時の体調">体調: ${cond.icon} ${cond.label}</span>
                 <span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#f3f6ff] dark:bg-night-800 text-[#3b6998] dark:text-sky-300 border border-[#5c404a]/20" title="昼間の眠気">☀️ ${drowsLabel}</span>
                 ${rec.selfWake ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800">☀️ 自分で起きられた</span>' : ''}
+                ${rec.noSnooze ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800">二度寝しなかった</span>' : ''}
+                ${rec.outOfBed ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800">起床後15分以内に布団から出た</span>' : ''}
+                ${rec.onTimeWake ? '<span class="text-xs font-black px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800">目標起床時刻までに起きた</span>' : ''}
                 ${napText ? `<span class="text-xs font-black px-2 py-0.5 rounded-full bg-[#fff7d6] dark:bg-amber-950/60 text-[#8a5a00] dark:text-amber-200 border border-[#5c404a]/20" title="お昼に寝ちゃった時間">💤 ${napText}</span>` : ''}
                 ${rhythm.bothOk ? '<span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 text-[10px] font-black">🪙 リズム達成</span>' : ''}
               </div>
