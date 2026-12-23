@@ -1576,69 +1576,50 @@
       el.textContent = `${h}:${m}:${s}`;
     }
 
+    function fillTimerBedtime() {
+      if (!appState.activeSleepStart || document.getElementById('edit-record-id').value) return;
+      const start = new Date(appState.activeSleepStart);
+      const bed = start.toTimeString().slice(0,5);
+      const wake = document.getElementById('input-waketime').value;
+      const day = new Date(start);
+      if (wake && wake < bed) day.setDate(day.getDate()+1);
+      document.getElementById('input-date').value = formatDateToYYYYMMDD(day);
+      document.getElementById('input-bedtime').value = bed;
+    }
+
+    function clearSleepTimer() {
+      appState.activeSleepStart = null;
+      document.getElementById('live-sleep-duration').textContent = '00:00:00';
+      document.getElementById('live-bedtime-text').textContent = '--:--';
+      updateTimerUI();
+    }
+
+    function leaveHistoryEdit() {
+      if (!document.getElementById('edit-record-id').value) return true;
+      if (!confirm('編集中の変更を破棄して、ワンタップ計測に戻りますか？')) return false;
+      resetForm();
+      return true;
+    }
+
     function startSleepTimer() {
-      if (appState.activeSleepStart) return;
-      const now = new Date();
-      appState.activeSleepStart = now.getTime();
-
-      // 「おやすみ」を押した瞬間にフォームの就寝時刻（と日付）へ即時入力
-      const bedHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const dateStr = formatDateToYYYYMMDD(now);
-      const bedInput = document.getElementById('input-bedtime');
-      const dateInput = document.getElementById('input-date');
-      if (bedInput) bedInput.value = bedHHMM;
-      if (dateInput && !document.getElementById('edit-record-id').value) dateInput.value = dateStr;
+      if (appState.activeSleepStart || !leaveHistoryEdit()) return;
+      appState.activeSleepStart = Date.now();
+      fillTimerBedtime();
       updatePreviewDuration();
-
       updateTimerUI();
       updateUI();
-      showToast(`おやすみなさいぶひ！就寝時刻 ${bedHHMM} をフォームに入力したよ🌙`, 'info');
+      showToast('就寝時刻に ' + document.getElementById('input-bedtime').value + ' を入力したよ🌙', 'info');
     }
 
     function stopSleepTimer() {
-      if (!appState.activeSleepStart) return;
-      const start = new Date(appState.activeSleepStart);
+      if (!appState.activeSleepStart || !leaveHistoryEdit()) return;
       const end = new Date();
-      const bedHHMM = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
-      const wakeHHMM = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
-      const dateStr = formatDateToYYYYMMDD(end);
-
-      appState.activeSleepStart = null;
-      updateTimerUI();
-
-      // フォームにも計測した日付・時刻を自動入力（そのまま編集したい場合にも便利）
-      document.getElementById('edit-record-id').value = '';
-      document.getElementById('form-title').innerHTML = '<span>📝</span> 睡眠を記録する';
-      document.getElementById('submit-sleep-btn').textContent = '記録してコインGET 🪙✨';
-      document.getElementById('cancel-edit-btn').classList.add('hidden');
-      document.getElementById('input-date').value = dateStr;
-      document.getElementById('input-bedtime').value = bedHHMM;
-      document.getElementById('input-waketime').value = wakeHHMM;
-      setMorningChecks();
-      document.getElementById('input-memo').value = '';
-      document.getElementById('input-health-note').value = '';
-      selectQuality(3);
+      fillTimerBedtime();
+      document.getElementById('input-date').value = formatDateToYYYYMMDD(end);
+      document.getElementById('input-waketime').value = end.toTimeString().slice(0,5);
       updatePreviewDuration();
-
-      // 睡眠履歴へ自動で記録・コイン獲得まで実行
-      const durationMinutes = calculateDurationMinutes(bedHHMM, wakeHHMM);
-      const newRecord = {
-        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        date: dateStr,
-        bedtime: bedHHMM,
-        waketime: wakeHHMM,
-        durationMinutes,
-        quality: 3,
-        condition: Number(document.getElementById('input-condition').value) || 3,
-        drowsiness: Number(document.getElementById('input-drowsiness').value) || 2,
-        napMinutes: getNapTotalMinutesFromInputs(),
-        memo: 'ワンタップ計測で記録'
-      };
-
-      appState.records.push(newRecord);
-      const earnedCoins = calcEarnedCoins(durationMinutes, bedHHMM, wakeHHMM);
-      triggerPigAnimation('happy');
-      awardCoins(earnedCoins, `おはようぶひ！${bedHHMM}〜${wakeHHMM}を自動記録したよ☀️`);
+      const form = document.getElementById('sleep-form');
+      if (form.reportValidity()) handleSaveSleep(null, true);
     }
 
     // ==========================================
@@ -1982,6 +1963,7 @@
       selectQuality(3);
       selectCondition(3);
       selectDrowsiness(2);
+      fillTimerBedtime();
       updatePreviewDuration();
     }
 
@@ -2012,8 +1994,8 @@
       return total;
     }
 
-    function handleSaveSleep(event) {
-      event.preventDefault();
+    function handleSaveSleep(event, automatic = false) {
+      event?.preventDefault();
       const editId = document.getElementById('edit-record-id').value;
       const date = document.getElementById('input-date').value;
       const bedtime = document.getElementById('input-bedtime').value;
@@ -2027,7 +2009,9 @@
       const healthNote = document.getElementById('input-health-note').value.trim();
 
       if (!date || !bedtime || !waketime) return;
-      const durationMinutes = calculateDurationMinutes(bedtime, waketime);
+      const durationMinutes = automatic
+        ? Math.max(0, Math.floor(Date.now()/60000) - Math.floor(appState.activeSleepStart/60000))
+        : calculateDurationMinutes(bedtime, waketime);
 
       if (editId) {
         const idx = appState.records.findIndex(r => r.id === editId);
@@ -2065,11 +2049,12 @@
         drowsiness,
         napMinutes,
         ...morningChecks,
-        memo,
+        memo: memo || (automatic ? "ワンタップ計測で記録" : ""),
         healthNote
       };
 
       appState.records.push(newRecord);
+      if (appState.activeSleepStart) clearSleepTimer();
       const bonus = morningBonus(date, morningChecks, true);
       const earnedCoins = calcEarnedCoins(durationMinutes, bedtime, waketime) + bonus;
       triggerPigAnimation('happy');
@@ -2546,7 +2531,7 @@
       appState.targetHours = +(mins / 60).toFixed(1);
 
       if (!document.getElementById('edit-record-id').value) {
-        document.getElementById('input-bedtime').value = bed;
+        if (!appState.activeSleepStart) document.getElementById('input-bedtime').value = bed;
         document.getElementById('input-waketime').value = wake;
       }
 
