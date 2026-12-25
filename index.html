@@ -87,14 +87,14 @@ body.petMode nav #petTab{color:#bc3367;font-weight:bold}
 <dialog id="iosSetup">
 <button style="float:right" onclick="this.parentNode.close()">閉じる</button>
 <h2>朝のiPhone連携</h2>
-<p>純正「時計」の 7:00・7:10・7:20 をまとめて操作します。テスト用の毎日23:31の自動化と「朝テスト」は、テスト後に削除してください。</p>
+<p>純正「時計」の 7:00・7:05・7:10・7:15・7:20 をまとめて操作します。テスト用の毎日23:31の自動化と「朝テスト」は、テスト後に削除してください。</p>
 <h3>1　先に自動で戻す設定</h3>
-<p>ショートカット → オートメーション → ＋ → 時刻。毎日12:00、すぐに実行を選びます。新規ショートカットで「アラームを切り替える」を3回追加し、7:00・7:10・7:20をそれぞれ「オンに変更」にして保存。手動でオフにした分も毎日オンに戻ります。</p>
+<p>ショートカット → オートメーション → ＋ → 時刻。毎日12:00、すぐに実行を選びます。新規ショートカットで「アラームを切り替える」を5回追加し、7:00・7:05・7:10・7:15・7:20をそれぞれ「オンに変更」にして保存。手動でオフにした分も毎日オンに戻ります。</p>
 <h3>2　朝の停止用を作成</h3>
-<p>ライブラリの＋から「朝まとめ停止」という名前で、同じ3件を今度はそれぞれ「オフに変更」にして保存。「切り替え」のままにしないでください。</p>
+<p>ライブラリの＋から「朝まとめ停止」という名前で、同じ5件を今度はそれぞれ「オフに変更」にして保存。「切り替え」のままにしないでください。</p>
 <h3>3　準備ができたら有効にする</h3>
-<p>午前中の起床スライドで「朝まとめ停止」を開きます。結果は純正「時計」で確認してください。Web版のチェックや明日だけの変更は純正時計に反映されません。取り消す場合は純正時計でもオンにしてください。</p>
-<label><input id="morningLink" type="checkbox">設定済み・午前中のスライドと連携</label>
+<p>午前中に起床ゲームをクリアすると「朝まとめ停止」を開きます。結果は純正「時計」で確認してください。Web版のチェックや明日だけの変更は純正時計に反映されません。取り消す場合は純正時計でもオンにしてください。</p>
+<label><input id="morningLink" type="checkbox">設定済み・午前中の起床操作と連携</label>
 <p id="linkState"></p>
 <button class="apply" onclick="document.getElementById('iosSetup').close()">閉じる</button>
 <details><summary>テスト用の手順</summary>
@@ -111,7 +111,124 @@ body.petMode nav #petTab{color:#bc3367;font-weight:bold}
 <p>画面をロックして試し、テスト終了後はテスト用オートメーションとアラームを削除してください。実際のアラームは別途設定が必要です。</p>
 <p>このテストでは「起きた！」や曜日・音の設定は純正の時計と同期しません。</p>
 </details></dialog>
-<dialog id="ring" oncancel="stopRing()"><h2 id="ringText"></h2><button class="apply" onclick="stopRing()">停止</button></dialog>
+<style>
+#wakeBox{background:var(--solid);text-align:center;max-height:90dvh;overflow:auto;padding:18px}
+#wakeBox::backdrop{background:#102b4166;backdrop-filter:blur(6px)}
+#wakeBox h2{margin:6px 0;font-size:22px}
+#wakeBox p{font-size:14px;min-height:22px;margin:10px 0}
+#wakePick{display:flex;align-items:center;gap:6px;position:relative;margin-top:12px;font-size:13px}
+#wakePick select{width:0;flex:1;font-size:16px;padding:10px 4px}
+#wakeStart,#wakeBox .go{background:var(--a);color:var(--on);font-weight:bold;border-radius:24px;padding:15px;position:relative;width:100%;font-size:17px}
+#wakeBoard{display:grid;gap:7px;margin:16px auto;grid-template-columns:repeat(4,1fr)}
+#wakeBoard button{padding:0;min-width:0;aspect-ratio:1;border-radius:16px;font-size:clamp(21px,7vw,30px);background:var(--soft);color:var(--ink);touch-action:manipulation}
+#wakeBoard button.hit{background:#ffcf65;color:#402316;transform:scale(.9);opacity:1;box-shadow:0 0 13px #ffc145aa}
+#wakeBoard button.done{opacity:.28}
+#wakeBoard input{width:100%;min-width:0;font-size:16px}
+#wakeBoard #wakeHold{width:175px;margin:12px auto;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(closest-side,var(--solid) 86%,transparent 88%),conic-gradient(var(--a) var(--pct,0%),var(--soft) 0)}
+</style>
+<dialog id="wakeBox" aria-labelledby="wakeTitle"><small id="wakeKind"></small><h2 id="wakeTitle"></h2><p id="wakeHint" aria-live="polite"></p><div id="wakeBoard"></div><button id="wakeExit">やめる</button></dialog>
+<script>
+const wakeModes={mix:'ランダム',pig:'ぶた探し',num:'数字タップ',memo:'記憶ゲーム',type:'文字入力',hold:'5秒長押し'}
+const wakePool=['pig','num','memo','type','hold']
+const pickWake=a=>a[Math.floor(Math.random()*a.length)]
+let assignedWake={},practiceMode='mix'
+function dailyWake(){
+ const day=dateKey()
+ if(assignedWake.day===day)return assignedWake.game
+ try{assignedWake=JSON.parse(localStorage.asaDailyTask||'{}')||{}}catch{}
+ if(assignedWake.day!==day||!wakePool.includes(assignedWake.game)){
+ assignedWake={day,game:pickWake(wakePool)}
+ try{localStorage.asaDailyTask=JSON.stringify(assignedWake)}catch{}
+ }
+ return assignedWake.game
+}
+function mountWake(){
+ const card=main.querySelector('article')
+ if(!awake){
+ const start=document.createElement('button');start.id='wakeStart';start.textContent='🐷 起床ゲームを始める'
+ card.querySelector('#track').replaceWith(start);start.onclick=()=>playWake(dailyWake(),false)
+ start.insertAdjacentHTML('afterend','<small style="display:block;text-align:center;position:relative;margin-top:6px">本番は毎朝ランダムで決まります</small>')
+ }
+ card.insertAdjacentHTML('beforeend','<div id="wakePick">練習専用<select aria-label="練習用ゲーム"></select><button>練習する</button></div>')
+ const sel=card.querySelector('#wakePick select')
+ for(const [key,name] of Object.entries(wakeModes))sel.add(new Option(name,key))
+ sel.value=practiceMode
+ sel.onchange=()=>{practiceMode=sel.value}
+ sel.nextElementSibling.onclick=()=>playWake(practiceMode==='mix'?pickWake(wakePool):practiceMode,true)
+}
+const lastPhrase={}
+function wakePhrase(trial){
+ let t
+ do{
+ t=pickWake(['けさは','きょうは','あさおきたら','めがさめたら','あさひをあびて','まどをあけて','そらをみあげて','おふとんをでて'])+
+ pickWake(['ゆっくり','げんきに','えがおで','のんびり','きもちよく','しずかに'])+
+ pickWake(['しんこきゅうしよう','せのびをしよう','たいそうしよう','からだをのばそう','りょうてをあげよう','うたをうたおう','おはようといおう','かたをまわそう'])
+ }while(lastPhrase[trial]===t)
+ return lastPhrase[trial]=t
+}
+function playWake(game,trial){
+ const box=$('#wakeBox'),board=$('#wakeBoard'),hint=$('#wakeHint'),exit=$('#wakeExit')
+ let timers=[],clearHold=()=>{},finished=false
+ function clean(){timers.forEach(clearTimeout);clearHold();document.removeEventListener('visibilitychange',hide)}
+ function hide(){if(document.hidden){clean();box.close()}}
+ document.addEventListener('visibilitychange',hide)
+ box.oncancel=clean;exit.onclick=()=>{clean();box.close()};exit.textContent='やめる'
+ $('#wakeKind').textContent=trial?'練習 ・ アラームはそのまま':'クリアで起床を記録'
+ $('#wakeTitle').textContent=wakeModes[game]
+ board.replaceChildren();board.style.gridTemplateColumns='1fr'
+ function win(){
+ if(finished||!box.open)return
+ finished=true;clean();board.replaceChildren()
+ if(trial){hint.textContent='クリア！ お疲れさま 🐷';exit.textContent='閉じる';return}
+ box.close();finishWake()
+ }
+ function button(t,f){let b=document.createElement('button');b.textContent=t;b.onclick=f;board.append(b);return b}
+ function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+ box.showModal()
+ if(game==='pig'){
+ hint.textContent='ぶたを1匹見つけてタップ！';board.style.gridTemplateColumns='repeat(5,1fr)'
+ for(const animal of shuffle(Array.from('🐷🐻🐶🐭🐱🐮🐹🐰🐼🐵🐯🐨🦊🦁🐸🐥🐹🐰🐭🐮🐻🐭🐹🐰🐮')))button(animal,()=>animal==='🐷'?win():hint.textContent='惜しい！ ぶたはどこかな？')
+ }else if(game==='num'){
+ let next=1;hint.textContent='1から15まで順番にタップ';board.style.gridTemplateColumns='repeat(5,1fr)'
+ for(const n of shuffle([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])){
+ const b=button(n,()=>{if(n!==next){hint.textContent='次は '+next+' だよ';return}
+ b.disabled=true;b.className='done';if(++next>15)win();else hint.textContent='次は '+next})
+ }
+ }else if(game==='memo'){
+ board.style.gridTemplateColumns='repeat(2,1fr)'
+ let seq=Array.from({length:5},()=>Math.floor(Math.random()*4)),pos
+ const pads=['🌙','⭐','🌷','🍀'].map((t,i)=>button(t,()=>{
+ if(i!==seq[pos]){seq=Array.from({length:5},()=>Math.floor(Math.random()*4));return show('新しい順番を覚えてね')}
+ pads[i].className='hit';timers.push(setTimeout(()=>pads[i].className='',180))
+ if(++pos===5)win();else hint.textContent=pos+' / 5 ・ 続けてタップ'
+ }))
+ function show(msg){pos=0;hint.textContent=msg;pads.forEach(b=>b.disabled=true)
+ seq.forEach((n,i)=>{timers.push(setTimeout(()=>pads[n].className='hit',600+800*i),setTimeout(()=>pads[n].className='',1120+800*i))})
+ timers.push(setTimeout(()=>{pads.forEach(b=>b.disabled=false);hint.textContent='光った順に5回タップ'},4500))}
+ show('5回光るよ。順番を覚えてね')
+ }else if(game==='type'){
+ const phrase=wakePhrase(trial)
+ hint.textContent='この文を入力してね'
+ let prompt=document.createElement('strong'),input=document.createElement('input')
+ prompt.textContent=phrase;input.placeholder='ここに入力';input.autocomplete='off';board.append(prompt,input)
+ let check=button('答え合わせ',()=>{if(input.value.trim()===phrase)win();else hint.textContent='ひらがなで同じ文を入れてね'})
+ check.className='go';check.style.aspectRatio='auto';check.style.padding='12px';check.style.fontSize='16px'
+ input.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter')check.click()}
+ }else{
+ hint.textContent='5秒間押して、合図が出たら離してね'
+ const b=button('長押し',null);b.id='wakeHold';let id=null,start,frame
+ clearHold=()=>{cancelAnimationFrame(frame);id=null;b.style.removeProperty('--pct');b.textContent='長押し'}
+ function tick(){let ms=performance.now()-start;b.style.setProperty('--pct',Math.min(100,ms/50)+'%')
+ if(ms>=5000){b.textContent='離してね！';return}
+ b.textContent=(Math.ceil((5000-ms)/100)/10).toFixed(1)+' 秒';frame=requestAnimationFrame(tick)}
+ b.oncontextmenu=e=>e.preventDefault()
+ b.onpointerdown=e=>{if(id!==null||e.button!==0)return;id=e.pointerId;b.setPointerCapture(id);start=performance.now();tick()}
+ b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===id)clearHold()}
+ b.onpointerup=e=>{if(e.pointerId!==id)return;if(performance.now()-start>=5000)win();else{clearHold();hint.textContent='あと少し！ もう一度5秒間押してね'}}
+ }
+}
+</script>
+<script>function finishWake(){if(awake||tom)return;wakeAt=clockTime();plans.at=wakeAt;awake=true;completeNight();let launch=morningLink.checked&&wakeAt<'12:00';plans.linkDate=launch?today:null;draw();if(launch)location.href=morningURL}</script><dialog id="ring" oncancel="stopRing()"><h2 id="ringText"></h2><button class="apply" onclick="stopRing()">停止</button></dialog>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),form=$('form'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const palettes=[['水のきらめき','#aaebff','#0785bd'],['朝焼け','#ffdedc','#cc5376'],['ラベンダー','#e5deff','#7962c7'],['ミント','#ccf3e5','#168577'],['深い海','#113458','#6fe4fc'],['夜空','#171829','#c2acff']]
@@ -7433,15 +7550,15 @@ let done=awake&&!tom,eligible=a=>due(a,0)&&a.check&&a.on&&groups[a.g].on&&!skipp
 main.innerHTML='<article><svg viewBox="0 0 150 88"><circle cx="99" cy="48" r="31" fill="#ffebaf"/><path fill="#f88b63" d="M0 88Q68 48 94 60T150 35V88"/><path fill="#dd7259" d="M25 88Q96 41 150 68V88"/></svg><strong>'+(done?'おはよう！':['今日','明日','明後日'][+tom]+(tom?'':'　<span id="nowTime">'+clockTime()+'</span>'))+'</strong><p>'+(done?(wakeAt||'')+' 起床 · '+count+'件スキップ中':tom||plan?summary(plan):'起床後にスキップする予定　'+count+'件')+'</p>'+(done?'<button id="undo" onclick="awake=false;draw()">起床を取り消す</button>':tom?'<button id="undo" onclick="day.click()">今日の画面に戻る</button>':'<div id="track">スライドで起きた！<b>››</b><div id="sun">☀︎</div></div>')+'</article>'+(tom?'':panel()+'<button style="margin-top:10px;font-size:13px" onclick="document.getElementById(\'iosSetup\').showModal()">iPhone連携 ›</button>')+'<div class="line"><small>☑ 起きたらスキップ</small><button onclick="group()">＋ グループ追加</button></div>'+groups.map((g,j)=>'<section><div class="row"><button class="name" onclick="group('+j+')">'+esc(g.n)+'  ﹥</button>'+sw(g,'groups['+j+']')+'</div>'+alarms.map((a,i)=>({a,i})).filter(x=>x.a.g===j&&(!tom||due(x.a,+tom))).sort((x,y)=>showTime(x.a).localeCompare(showTime(y.a))).map(({a,i})=>'<div class="row alarm"><button class="edit '+(!g.on||!a.on?'muted':skipped(a)||done&&eligible(a)?'skip':'')+'" onclick="edit('+i+')"><span>'+showTime(a)+'</span><small>'+(skipped(a)?'お休み · ':done&&eligible(a)?'本日スキップ · ':target(a,plan)?(shifted(a,plan)?'通常 '+a.t:'日付をまたぐため変更なし')+' · ':(a.date?a.date.replaceAll('-','/')+(a.date<iso()?' 終了':'')+' · ':weekLabel(a)+' · '))+esc(a.n)+'</small></button><input type="checkbox" aria-label="起床時にスキップ" '+(a.check?'checked':'')+' onchange="alarms['+i+'].check=this.checked;draw()">'+sw(a,'alarms['+i+']')+'</div>').join('')+'</section>').join('')+'<p>時刻をタップして編集できます。端末のアラームは変更されません。</p>'
 if(tom){main.querySelectorAll('section button,section input,.line button').forEach(b=>b.disabled=true);main.lastElementChild.textContent='プレビューです。設定は今日の画面から変更できます。'}
 if(done&&plans.linkDate===today){
- let note=document.createElement('section');note.style.padding='12px';note.textContent='純正「時計」で3件のOFFを確認してください。起床を取り消しても純正側は戻りません。'
+ let note=document.createElement('section');note.style.padding='12px';note.textContent='純正「時計」で5件のOFFを確認してください。起床を取り消しても純正側は戻りません。'
  if(morningLink.checked&&clockTime()<'12:00'){let retry=document.createElement('a');retry.href=morningURL;retry.style.cssText='display:block;color:var(--link);margin-top:8px';retry.textContent='朝まとめ停止をもう一度開く';note.append(retry)}
  main.querySelector('article').after(note)
 }
-let s=$('#sun');if(!s)return
+if(!tom)mountWake();let s=$('#sun');if(!s)return
 s.onpointerdown=e=>{let start=e.clientX,max=s.parentNode.clientWidth-58;s.setPointerCapture(e.pointerId);s.style.transition='none'
 s.onpointermove=v=>s.style.transform='translateX('+Math.min(max,Math.max(0,v.clientX-start))+'px)'
 s.onpointercancel=()=>{s.onpointermove=s.onpointerup=null;s.style.transition='.2s';s.style.transform=''}
-s.onpointerup=v=>{if(v.clientX-start>=max-3){wakeAt=clockTime();plans.at=wakeAt;awake=true;completeNight();let launch=morningLink.checked&&wakeAt<'12:00';plans.linkDate=launch?today:null;draw();if(launch)location.href=morningURL}else s.onpointercancel()}}
+s.onpointerup=v=>{if(v.clientX-start>=max-3){finishWake()}else s.onpointercancel()}}
 }
 function modal(html,save,del){form.innerHTML=html+'<div class="row"><button type="button" onclick="dlg.close()">キャンセル</button><button>保存</button></div>'+(del?'<button type="button" id="del">削除</button>':'');form.onsubmit=e=>{e.preventDefault();save();dlg.close();draw()};if(del)$('#del').onclick=()=>{del();dlg.close();draw()};dlg.showModal()}
 function group(i){modal('<b>グループ名</b><input id="gn" required maxlength="20" value="'+esc(groups[i]?.n||'')+'">',()=>{if(i==null)groups.push({n:gn.value,on:true});else groups[i].n=gn.value},i!=null&&groups.length>1&&!alarms.some(a=>a.g===i)?()=>{groups.splice(i,1);alarms.forEach(a=>{if(a.g>i)a.g--})}:null)}
