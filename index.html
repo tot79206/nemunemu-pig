@@ -122,14 +122,27 @@ body.petMode nav #petTab{color:#bc3367;font-weight:bold}
 #wakeBoard{display:grid;gap:7px;margin:16px auto;grid-template-columns:repeat(4,1fr)}
 #wakeBoard button{padding:0;min-width:0;aspect-ratio:1;border-radius:16px;font-size:clamp(21px,7vw,30px);background:var(--soft);color:var(--ink);touch-action:manipulation}
 #wakeBoard button.hit{background:#ffcf65;color:#402316;transform:scale(.9);opacity:1;box-shadow:0 0 13px #ffc145aa}
+.sortSlot{padding:6px 0;border:1px dashed var(--a);border-radius:10px;font-weight:700}
+.sortSlot.filled{background:var(--a);color:var(--on)}
+.sortSlot:nth-child(n+6){margin-bottom:9px}
+#wakeBoard button.sortKey{font-size:clamp(16px,5vw,21px);font-weight:bold;border-radius:12px}
+.timeLane{height:36px;margin:22px 8px 27px;background:#32485e;border-radius:20px;position:relative}
+.timeGoal{position:absolute;inset:0 auto 0 0;width:24%;background:#ffda68;border-radius:7px}
+.timeNeedle{position:absolute;top:-10px;height:56px;width:6px;background:#ff5277;border-radius:5px;transform:translateX(-50%);box-shadow:0 0 0 2px white,0 2px 8px #10223866}
+#wakeBoard button.timeStop{aspect-ratio:auto;font-size:19px;padding:18px;background:var(--a);color:var(--on);font-weight:bold}
+#wakeBoard button.timeStop:disabled{opacity:.55}
+#wakeBox:has(.huntTile){width:min(98vw,460px);padding:14px 9px}
+#wakeBoard:has(.huntTile){gap:2px}
+#wakeBoard button.huntTile{font-size:clamp(16px,5.5vw,26px);border-radius:9px;display:grid;place-items:center;line-height:1;width:100%;min-height:0}
+#wakeBoard button.huntTile.caught{background:var(--a);color:var(--on);opacity:1;font-weight:800}
 #wakeBoard button.done{opacity:.28}
 #wakeBoard input{width:100%;min-width:0;font-size:16px}
 #wakeBoard #wakeHold{width:175px;margin:12px auto;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(closest-side,var(--solid) 86%,transparent 88%),conic-gradient(var(--a) var(--pct,0%),var(--soft) 0)}
 </style>
 <dialog id="wakeBox" aria-labelledby="wakeTitle"><small id="wakeKind"></small><h2 id="wakeTitle"></h2><p id="wakeHint" aria-live="polite"></p><div id="wakeBoard"></div><button id="wakeExit">やめる</button></dialog>
 <script>
-const wakeModes={mix:'ランダム',pig:'ぶた探し',num:'数字タップ',memo:'記憶ゲーム',type:'文字入力',hold:'5秒長押し'}
-const wakePool=['pig','num','memo','type','hold']
+const wakeModes={mix:'ランダム',pig:'ぶた探し',num:'数字タップ',sort:'数字の並べ替え',timing:'タイミングゲーム',memo:'記憶ゲーム',type:'文字入力',hold:'5秒長押し'}
+const wakePool=['pig','num','memo','type','hold','sort','timing']
 const pickWake=a=>a[Math.floor(Math.random()*a.length)]
 let assignedWake={},practiceMode='mix'
 function dailyWake(){
@@ -186,8 +199,66 @@ function playWake(game,trial){
  function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
  box.showModal()
  if(game==='pig'){
- hint.textContent='ぶたを1匹見つけてタップ！';board.style.gridTemplateColumns='repeat(5,1fr)'
- for(const animal of shuffle(Array.from('🐷🐻🐶🐭🐱🐮🐹🐰🐼🐵🐯🐨🦊🦁🐸🐥🐹🐰🐭🐮🐻🐭🐹🐰🐮')))button(animal,()=>animal==='🐷'?win():hint.textContent='惜しい！ ぶたはどこかな？')
+ board.style.gridTemplateColumns='repeat(10,minmax(0,1fr))'
+ let found=0
+ hint.textContent='100匹の中からぶたを探そう　0 / 3'
+ const animals=Array.from('🐹🐰🐭🐮🐻🐱🐶🐨🐵🐙🦩🐸🐼🐯🐥🐹🐰🐭🐮🐙🦩')
+ const crowd=Array.from({length:97},()=>pickWake(animals))
+ for(const animal of shuffle([...crowd,'🐷','🐷','🐷'])){
+ const tile=button(animal,()=>{
+ if(tile.disabled)return
+ if(animal!=='🐷'){hint.textContent='惜しい！ あと'+(3-found)+'匹　'+found+' / 3';return}
+ tile.disabled=true;tile.className='huntTile caught';tile.textContent='✓'
+ if(++found===3)win()
+ else hint.textContent='あと'+(3-found)+'匹！　'+found+' / 3'
+ })
+ tile.className='huntTile'
+ }
+ }else if(game==='sort'){
+ const nums=shuffle(Array.from({length:100},(_,i)=>i+1)).slice(0,10)
+ const ordered=nums.slice().sort((a,b)=>a-b)
+ let pos=0
+ hint.textContent='小さい順に10個タップしよう'
+ board.style.gridTemplateColumns='repeat(5,minmax(0,1fr))'
+ const slots=nums.map(()=>{const el=document.createElement('span');el.className='sortSlot';el.textContent='·';board.append(el);return el})
+ for(const n of nums){
+ const key=button(n,()=>{
+ if(n!==ordered[pos]){hint.textContent='もっと小さい数字があるよ！';return}
+ key.disabled=true;key.className='sortKey done';slots[pos].textContent=n;slots[pos].className='sortSlot filled'
+ if(++pos===10)win();else hint.textContent=pos+' / 10 ・ 次に小さい数字は？'
+ })
+ key.className='sortKey'
+ }
+ }else if(game==='timing'){
+ const lane=document.createElement('div'),goal=document.createElement('div'),needle=document.createElement('div')
+ lane.className='timeLane';goal.className='timeGoal';needle.className='timeNeedle'
+ lane.append(goal,needle);board.append(lane)
+ let score=0,frame,position=0,left=0,paused=false,begin
+ const stop=button('ストップ！',()=>{
+ if(paused||finished)return
+ paused=true;cancelAnimationFrame(frame)
+ const hit=position>=left&&position<=left+24
+ if(hit)score++
+ if(score===3)return win()
+ hint.textContent=(hit?'ぴったり！':'惜しい！')+'　'+score+' / 3'
+ stop.disabled=true
+ timers.push(setTimeout(round,650))
+ })
+ stop.className='timeStop'
+ function move(){
+ const t=(performance.now()-begin)/(1550-score*130)%2
+ position=100*(1-Math.abs(1-t))
+ needle.style.left=position+'%'
+ frame=requestAnimationFrame(move)
+ }
+ function round(){
+ left=(left<38?45:6)+Math.floor(Math.random()*25)
+ goal.style.left=left+'%';begin=performance.now();paused=false;stop.disabled=false
+ hint.textContent='黄色の中で止めよう　'+score+' / 3'
+ move()
+ }
+ clearHold=()=>cancelAnimationFrame(frame)
+ left=Math.random()<.5?0:60;round()
  }else if(game==='num'){
  let next=1;hint.textContent='1から15まで順番にタップ';board.style.gridTemplateColumns='repeat(5,1fr)'
  for(const n of shuffle([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])){
