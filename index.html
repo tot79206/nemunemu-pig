@@ -112,6 +112,15 @@ body.petMode nav #petTab{color:#bc3367;font-weight:bold}
 <p>このテストでは「起きた！」や曜日・音の設定は純正の時計と同期しません。</p>
 </details></dialog>
 <style>
+.pigTimer #face{margin:15px 0 24px;font-size:clamp(32px,10vw,46px)}
+.pigTimer input{text-align:center;font-size:20px}
+.pigTimer #timerPresets{margin:12px auto}
+.pigTimer #timerPresets button{font-size:13px;padding:8px;margin:3px}
+.pigTimer #iosTimerStart{width:100%;margin:6px 0;font-weight:700;padding:15px}
+.pigTimer p,.pigTimer details{font-size:14px;line-height:1.65;text-align:left}
+.pigTimer details{background:var(--soft);border-radius:16px;padding:13px;margin:12px 0}
+.pigTimer li{margin:8px 0}
+.pigTimer ol{padding-left:22px}
 #wakeBox{background:var(--solid);text-align:center;max-height:90dvh;overflow:auto;padding:18px}
 #wakeBox::backdrop{background:#102b4166;backdrop-filter:blur(6px)}
 #wakeBox h2{margin:6px 0;font-size:22px}
@@ -7905,10 +7914,55 @@ function edit(i,multi=false,date=''){
  form.oninput=update;dlg.onclose=()=>{form.oninput=null;dlg.onclose=null};update()
 }
 let val=[0,0,0],start=[0,0,0]
-function other(){main.innerHTML=page===3?['Tokyo','London','New_York','Paris'].map((c,i)=>'<section class="row">'+['東京','ロンドン','ニューヨーク','パリ'][i]+'<strong data-zone="'+['Asia','Europe','America','Europe'][i]+'/'+c+'"></strong></section>').join(''):'<div class="center"><div id="face"></div>'+(page===1&&!val[1]?'<input type="number" id="mins" min="0" value="5"> 分 <input type="number" id="secs" min="0" value="0"> 秒<br>':'')+'<button onclick="toggle()">'+(start[page]?'一時停止':val[page]?'再開':'開始')+'</button><button onclick="start[page]=val[page]=0;other()">リセット</button><p>この画面で計測できます。アラーム音は鳴りません。</p></div>';tick()}
+function pigTimerURL(m,s){
+ if(!/^\d+$/.test(m)||!/^\d+$/.test(s)||Number(s)>59)return null
+ const total=Number(m)*60+Number(s)
+ if(total<1||total>86399)return null
+ return 'shortcuts://run-shortcut?name='+encodeURIComponent('ねむねむタイマー')+'&input=text&text='+total
+}
+function showPigTimer(){
+ const active=!!val[1], running=!!start[1]
+ main.innerHTML=`<section class="center pigTimer"><div id="face"></div>
+ ${active?'<strong>この画面だけで計測中 ・ 音なし</strong><br>':`
+ <div><label><input type="number" inputmode="numeric" id="mins" min="0" max="1439" value="5"> 分</label>　<label><input type="number" inputmode="numeric" id="secs" min="0" max="59" value="0"> 秒</label></div>
+ <div id="timerPresets"><button data-sec="10">10秒テスト</button><button data-sec="180">3分</button><button data-sec="300">5分</button><button data-sec="600">10分</button></div>
+ <button class="apply" id="iosTimerStart">iPhoneの時計で開始</button>
+ <p id="timerInfo" role="status">初回は下の連携設定が必要です。開始後は「時計」で残り時間を確認・停止できます。</p>
+ <details id="timerSetup"><summary>iPhone連携の設定（初回のみ）</summary>
+ <ol><li>「ショートカット」→「ライブラリ」→「＋」で新規作成。名前は <b>ねむねむタイマー</b> にします。</li>
+ <li>「入力から数字を取得」を追加し、入力元に「ショートカットの入力」を選びます。</li>
+ <li>「タイマーを開始」を追加。時間の欄に前の結果「数字」を指定し、単位を必ず「秒」にします。</li>
+ <li>保存してここへ戻り、「10秒テスト」→「iPhoneの時計で開始」。純正の時計で10秒のタイマーが動くか確認します。</li></ol>
+ <p>毎回ショートカットが開きます。終了音は純正の時計で設定してください。目覚まし用の設定はそのままでOKです。</p></details>`}
+ <button id="webTimer">${running?'一時停止':active?'再開':'この画面だけで計測（音なし）'}</button>
+ ${active?'<button id="resetTimer">リセット</button>':''}</section>`
+ if(active){$('#webTimer').onclick=toggle;$('#resetTimer').onclick=()=>{start[1]=val[1]=0;other()};tick();return}
+ const m=$('#mins'),s=$('#secs'),info=$('#timerInfo')
+ function update(){
+ const url=pigTimerURL(m.value,s.value)
+ const total=url?Number(m.value)*60+Number(s.value):0
+ $('#face').textContent=[Math.floor(total/3600),Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':')
+ return url
+ }
+ m.oninput=s.oninput=()=>{update();info.textContent='開始後の確認・停止は純正の「時計」で行います。'}
+ for(const b of main.querySelectorAll('[data-sec]'))b.onclick=()=>{m.value=Math.floor(b.dataset.sec/60);s.value=b.dataset.sec%60;m.oninput()}
+ function launch(native){
+ if(m.value==='')m.value=0
+ if(s.value==='')s.value=0
+ const url=update()
+ if(!url){info.textContent='1秒〜23時間59分59秒で設定してね。秒の欄は0〜59の整数です。';return}
+ if(!native){toggle();return}
+ info.textContent='ショートカットを呼び出しました。「時計」で開始を確認してください。再度押すと別のタイマーが追加される場合があります。'
+ location.href=url
+ }
+ $('#iosTimerStart').onclick=()=>launch(true)
+ $('#webTimer').onclick=()=>launch(false)
+ update()
+}
+function other(){if(page===1)return showPigTimer();main.innerHTML=page===3?['Tokyo','London','New_York','Paris'].map((c,i)=>'<section class="row">'+['東京','ロンドン','ニューヨーク','パリ'][i]+'<strong data-zone="'+['Asia','Europe','America','Europe'][i]+'/'+c+'"></strong></section>').join(''):'<div class="center"><div id="face"></div>'+(page===1&&!val[1]?'<input type="number" id="mins" min="0" value="5"> 分 <input type="number" id="secs" min="0" value="0"> 秒<br>':'')+'<button onclick="toggle()">'+(start[page]?'一時停止':val[page]?'再開':'開始')+'</button><button onclick="start[page]=val[page]=0;other()">リセット</button><p>この画面で計測できます。アラーム音は鳴りません。</p></div>';tick()}
 function current(i){return val[i]+(start[i]?(Date.now()-start[i])*(i===1?-1:1):0)}
 function toggle(){let i=page;if(start[i]){val[i]=current(i);start[i]=0}else{if(i===1&&!val[i]){val[i]=Math.max(0,(+mins.value*60+ +secs.value)*1000);if(!val[i])return}start[i]=Date.now()}other()}
-function tick(){if(start[1]&&current(1)<=0){start[1]=val[1]=0;if(page===1)other();alert('タイマー終了')}if(page===3)document.querySelectorAll('[data-zone]').forEach(e=>e.textContent=new Date().toLocaleTimeString('ja-JP',{timeZone:e.dataset.zone}));else if(page){let t=Math.max(0,current(page)),s=page===1?Math.ceil(t/1000):Math.floor(t/1000);face.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')+(page===2?'.'+String(Math.floor(t/10)%100).padStart(2,'0'):'')}}
+function tick(){if(start[1]&&current(1)<=0){start[1]=val[1]=0;if(page===1)other();alert('タイマー終了')}if(page===3)document.querySelectorAll('[data-zone]').forEach(e=>e.textContent=new Date().toLocaleTimeString('ja-JP',{timeZone:e.dataset.zone}));else if(page&&!(page===1&&!val[1])){let t=Math.max(0,current(page)),s=page===1?Math.ceil(t/1000):Math.floor(t/1000);face.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')+(page===2?'.'+String(Math.floor(t/10)%100).padStart(2,'0'):'')}}
 togglePig(!['#iphone','#sounds','#alarm'].includes(location.hash))
 draw();setInterval(tick,60)
 if(location.hash==='#iphone')document.getElementById('iosSetup').showModal()
